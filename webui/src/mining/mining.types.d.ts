@@ -29,9 +29,7 @@ export type MiningStatusRequest = {
 };
 
 export type MiningRequest =
-  | StartMiningRequest
-  | StopMiningRequest
-  | MiningStatusRequest;
+  StartMiningRequest | StopMiningRequest | MiningStatusRequest;
 
 export type MiningProgressResponse = {
   type: "mining_progress";

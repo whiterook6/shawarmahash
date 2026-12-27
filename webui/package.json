@@ -2,12 +2,11 @@
   "name": "webui",
   "private": true,
   "version": "0.0.0",
-  "packageManager": "yarn@1.22.22",
   "type": "module",
   "lint-staged": {
     "src/**/*.{ts,tsx}": [
-      "eslint src --fix",
-      "prettier --write src"
+      "eslint --fix",
+      "prettier --write"
     ]
   },
   "prettier": {
