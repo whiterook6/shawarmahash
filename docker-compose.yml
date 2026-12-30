@@ -9,7 +9,8 @@ services:
         GIT_HASH: ${GIT_HASH:-docker-build}
     container_name: shawarmahash
     ports:
-      - "3000:3000"
+      # Local only: public traffic must go through Caddy, since the server trusts X-Forwarded-For
+      - "127.0.0.1:3000:3000"
     environment:
       - NODE_ENV=production
       - GIT_HASH=${GIT_HASH:-docker-build}

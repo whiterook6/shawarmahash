@@ -1,10 +1,8 @@
 import { useCallback, useContext, useEffect, useRef, useState } from "react";
 import { Api } from "../api/api";
+import type { ChainStateAPIResponse } from "../api/api.types";
 import { BroadcastContext } from "../broadcast/broadcast.context";
-import type {
-  BlockSubmittedMessage,
-  BroadcastMessage,
-} from "../broadcast/broadcast.types";
+import type { BroadcastMessage } from "../broadcast/broadcast.types";
 import { IdentityContext } from "../identity/identity.context";
 import { MiningContext } from "../mining/mining.context";
 import type { TeamMiningTarget } from "../mining/mining.types";
@@ -113,254 +111,156 @@ const ProgressBar = styled.div`
 export const Miner = () => {
   const { player, team, identity } = useContext(IdentityContext);
   const mining = useContext(MiningContext);
-  const broadcast = useContext(BroadcastContext);
-  const { connect: connectBroadcast, disconnect: disconnectBroadcast } =
-    broadcast;
+  const { startMining, stopMining, subscribe: subscribeMining } = mining;
+  const { subscribe: subscribeBroadcast } = useContext(BroadcastContext);
 
   const [target, setTarget] = useState<TeamMiningTarget | null>(null);
-  const [isTargetLoading, setIsTargetLoading] = useState(false);
-  const [autoMine, setAutoMine] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  const [lastSubmittedHash, setLastSubmittedHash] = useState<string | null>(
-    null,
-  );
+  // Refs, so async replies and broadcasts always see the latest values
+  const autoMineRef = useRef(true);
+  const headRef = useRef<TeamMiningTarget | null>(null);
+  const meRef = useRef({ player, team });
+  meRef.current = { player, team };
 
-  const fetchTarget = useCallback(async () => {
-    if (!team || isTargetLoading) {
-      return;
-    }
-
-    setIsTargetLoading(true);
-    try {
-      const t = await Api.getTeam(team);
-      setTarget(t);
-      return t;
-    } catch {
-      return null;
-    } finally {
-      setIsTargetLoading(false);
-    }
-  }, [team]);
-
-  const submitBlock = useCallback(
-    async (blockData: {
-      hash: string;
-      team: string;
-      previousHash: string;
-      player: string;
-      nonce: number;
-    }) => {
-      if (!identity || !player || !team) {
-        return false;
+  /**
+   * The only place the chain head changes. Submit responses, broadcasts, and
+   * fetches can arrive in any order, so older heads are ignored.
+   * @param restart start mining the latest head even if `next` isn't newer
+   */
+  const adoptTarget = useCallback(
+    (next: TeamMiningTarget, restart = false) => {
+      const { player, team } = meRef.current;
+      if (!player || next.team !== team) {
+        return; // Reply for a team we've since left
       }
 
-      // Prevent duplicate submissions
-      if (lastSubmittedHash === blockData.hash) {
-        return true; // Already submitted
+      const head = headRef.current;
+      const isNewer =
+        !head || head.team !== next.team || next.index > head.index;
+      const current = isNewer ? next : head;
+      if (isNewer) {
+        headRef.current = next;
+        setTarget(next);
       }
 
-      setIsSubmitting(true);
-
-      try {
-        const response = await Api.submitBlock(blockData.team, {
-          previousHash: blockData.previousHash,
-          player: blockData.player,
-          identity: identity,
-          nonce: blockData.nonce,
-          hash: blockData.hash,
-          data: mining.nextBlockData ?? undefined,
-        });
-        setLastSubmittedHash(blockData.hash);
-        mining.clearNextBlockData();
-        // Derive new target from submit response so we can resume mining without refetching
-        if (response.recent.length > 0) {
-          const lastBlock = response.recent[response.recent.length - 1];
-          setTarget({
-            team: response.team,
-            previousHash: lastBlock.hash,
-            previousTimestamp: lastBlock.timestamp,
-            difficulty: response.difficulty,
-          });
-        } else {
-          // Server returned empty recent; fall back to refetch so restart effect has a valid target
-          const t = await fetchTarget();
-          if (t) {
-            setTarget(t);
-          }
-        }
-        return true;
-      } catch {
-        // On failed submit, refetch target and resume mining with fresh target
-        const t = await fetchTarget();
-        if (t) {
-          mining.startMining({ ...t, player, team });
-        }
-        return false;
-      } finally {
-        setIsSubmitting(false);
+      if ((isNewer || restart) && autoMineRef.current) {
+        startMining({ ...current, player });
       }
     },
-    [
-      identity,
-      lastSubmittedHash,
-      mining.nextBlockData,
-      mining.clearNextBlockData,
-      mining.startMining,
-      fetchTarget,
-      player,
-      team,
-    ],
+    [startMining],
   );
 
-  const start = useCallback(async () => {
-    if (!player || !team) {
+  const adoptChain = useCallback(
+    (state: ChainStateAPIResponse) => {
+      const lastBlock = state.recent[state.recent.length - 1];
+      if (!lastBlock) {
+        return;
+      }
+
+      adoptTarget({
+        team: state.team,
+        index: lastBlock.index,
+        previousHash: lastBlock.hash,
+        previousTimestamp: lastBlock.timestamp,
+        difficulty: state.difficulty,
+      });
+    },
+    [adoptTarget],
+  );
+
+  const resync = useCallback(
+    async (restart = false) => {
+      const { team } = meRef.current;
+      if (!team) {
+        return;
+      }
+
+      try {
+        adoptTarget(await Api.getTeam(team), restart);
+      } catch {
+        // Keep mining the last known head; a rejected submit will resync again
+        if (restart && headRef.current) {
+          adoptTarget(headRef.current, true);
+        }
+      }
+    },
+    [adoptTarget],
+  );
+
+  const submitBlock = async (blockData: {
+    hash: string;
+    team: string;
+    previousHash: string;
+    player: string;
+    nonce: number;
+  }) => {
+    if (!identity) {
       return;
     }
 
-    setAutoMine(true);
-    if (target) {
-      return mining.startMining({ ...target, player, team });
+    setIsSubmitting(true);
+    try {
+      const response = await Api.submitBlock(blockData.team, {
+        previousHash: blockData.previousHash,
+        player: blockData.player,
+        identity: identity,
+        nonce: blockData.nonce,
+        hash: blockData.hash,
+        data: mining.nextBlockData ?? undefined,
+      });
+      mining.clearNextBlockData();
+      adoptChain(response);
+    } catch {
+      await resync(true);
+    } finally {
+      setIsSubmitting(false);
     }
+  };
 
-    const t = await fetchTarget();
-    if (t) {
-      mining.startMining({ ...t, player, team });
-    }
-  }, [fetchTarget, mining, target, player, team]);
+  const start = () => {
+    autoMineRef.current = true;
+    void resync(true);
+  };
 
-  const stop = useCallback(() => {
-    setAutoMine(false);
-    mining.stopMining();
-  }, [mining]);
+  const stop = () => {
+    autoMineRef.current = false;
+    stopMining();
+  };
 
-  // Subscribe to mining success events - automatically submit blocks when mined
+  // Automatically submit blocks when mined
   const submitBlockRef = useRef(submitBlock);
   submitBlockRef.current = submitBlock;
 
   useEffect(() => {
-    const unsubscribe = mining.subscribe(async (blockData) => {
-      await submitBlockRef.current(blockData);
+    return subscribeMining((blockData) => {
+      void submitBlockRef.current(blockData);
     });
-    return () => unsubscribe();
-  }, [mining.subscribe]); // Only depend on the subscribe function, not the whole mining object
+  }, [subscribeMining]);
 
-  // Track the last block we restarted mining for to prevent loops
-  const lastRestartedHashRef = useRef<string | null>(null);
-
-  // After a block is successfully submitted, resume mining immediately with the new target
-  // (target was already set from submit response — no refetch)
+  // App owns the broadcast connection; here we only listen for new heads
   useEffect(() => {
-    if (!lastSubmittedHash) {
-      return;
-    }
-
-    // Prevent duplicate restarts for the same block
-    if (lastRestartedHashRef.current === lastSubmittedHash) {
-      return;
-    }
-
-    if (!autoMine) {
-      return;
-    }
-
-    // Verify this matches the current lastSuccess (if it exists)
-    if (mining.lastSuccess && lastSubmittedHash !== mining.lastSuccess.hash) {
-      return;
-    }
-
-    if (!player || !team || !target) {
-      return;
-    }
-
-    lastRestartedHashRef.current = lastSubmittedHash;
-    mining.startMining({ ...target, player, team });
-  }, [
-    autoMine,
-    mining.startMining,
-    mining.lastSuccess,
-    lastSubmittedHash,
-    player,
-    team,
-    target,
-  ]);
-
-  // Listen for broadcast block submissions to update target
-  const autoMineRef = useRef(autoMine);
-  autoMineRef.current = autoMine;
-
-  const onBlockSubmitted = useCallback(
-    (message: BlockSubmittedMessage) => {
-      if (!team || !player) {
-        return;
-      }
-
-      if (message.payload.team === team) {
-        const recent = message.payload.recent;
-        if (recent.length > 0) {
-          const lastBlock = recent[recent.length - 1];
-          const newTarget = {
-            team: message.payload.team,
-            previousHash: lastBlock.hash,
-            previousTimestamp: lastBlock.timestamp,
-            difficulty: message.payload.difficulty,
-          };
-          setTarget(newTarget);
-          // Clear submission state when we get a new block from the server
-          setLastSubmittedHash(null);
-          lastRestartedHashRef.current = null; // Reset restart tracking
-          // Only restart mining if autoMine is enabled
-          if (autoMineRef.current) {
-            mining.startMining({
-              ...newTarget,
-              player,
-            });
-          }
-        }
-      }
-    },
-    [mining.startMining],
-  );
-
-  const onBlockSubmittedRef = useRef(onBlockSubmitted);
-  onBlockSubmittedRef.current = onBlockSubmitted;
-
-  useEffect(() => {
-    const onMessage = (message: BroadcastMessage) => {
+    return subscribeBroadcast((message: BroadcastMessage) => {
       switch (message.type) {
         case "blockSubmitted":
-          onBlockSubmittedRef.current(message);
+          adoptChain(message.payload);
+          break;
+        case "connection":
+          // Sent on every (re)connect: catch up on blocks we missed
+          void resync();
           break;
       }
-    };
+    });
+  }, [subscribeBroadcast, adoptChain, resync]);
 
-    const unsubscribe = broadcast.subscribe(onMessage);
-    return () => unsubscribe();
-  }, [broadcast]); // onBlockSubmittedRef is intentionally excluded - we use a ref to avoid re-subscribing
-
+  // When identity, player, or team changes, grab the current target and start mining
   useEffect(() => {
     if (!identity || !player || !team) {
       return;
     }
-
-    connectBroadcast({ team, player, identity });
-    return () => {
-      disconnectBroadcast();
-    };
-  }, [connectBroadcast, disconnectBroadcast, identity, player, team]);
-
-  // When identity appears/changes, grab the current target and start mining
-  useEffect(() => {
-    if (!identity || !player || !team) {
-      return;
-    }
-    setAutoMine(true);
-    void (async () => {
-      const t = await fetchTarget();
-      if (!t) return;
-      mining.startMining({ ...t, player, team });
-    })();
-  }, [identity, fetchTarget, mining.startMining, player, team]);
+    autoMineRef.current = true;
+    void resync(true);
+  }, [identity, player, team, resync]);
 
   let progressWidth = 0;
   if (isSubmitting) {

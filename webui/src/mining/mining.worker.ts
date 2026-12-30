@@ -9,12 +9,14 @@ import type {
   StartMiningRequest,
 } from "./mining.types";
 
+/** How long to hash before letting the worker handle messages and timers */
+const YIELD_INTERVAL_MS = 50;
+
 class Miner {
   private scope: DedicatedWorkerGlobalScope;
   private SubtleCrypto: SubtleCrypto;
   private currentMiningRequest: MiningRequest;
   private updateInterval: number | null;
-  private isMiningLoopActive: boolean;
 
   constructor(scope: DedicatedWorkerGlobalScope) {
     const SubtleCrypto = Miner.getCryptoSubtle(scope);
@@ -29,7 +31,6 @@ class Miner {
       type: "stop_mining",
     };
     this.updateInterval = null;
-    this.isMiningLoopActive = false;
   }
 
   clearUpdateInterval() {
@@ -44,19 +45,13 @@ class Miner {
       type: "stop_mining",
     };
     this.clearUpdateInterval();
-    // Note: isMiningLoopActive will be set to false when the loop exits
+    this.sendStatus("inactive");
   }
 
   async startMining(request: StartMiningRequest) {
-    // Stop any existing mining loop before starting a new one
-    // This prevents race conditions where multiple loops could run concurrently
-    if (this.isMiningLoopActive) {
-      this.stopMining();
-      // Wait a tick to allow the existing loop to exit cleanly
-      await new Promise((resolve) => setTimeout(resolve, 0));
-    }
-
-    // Update the current mining request
+    // Each loop only runs while its own target object is the current one, so
+    // setting a new target is enough to end any existing loop. Compare targets
+    // by reference: two requests for the same head must not both keep running.
     const target: MiningTarget = {
       ...request.data,
     };
@@ -64,9 +59,6 @@ class Miner {
       type: "start_mining",
       data: target,
     };
-
-    // Mark that a mining loop is starting
-    this.isMiningLoopActive = true;
 
     // stop the update interval if it's already running
     this.clearUpdateInterval();
@@ -102,32 +94,25 @@ class Miner {
 
     try {
       const encoder = new TextEncoder();
-      while (this.isMining() && this.isMiningLoopActive) {
-        // Check if target changed before doing expensive hash operation
-        const current = this.currentMiningRequest;
-        if (
-          current.type !== "start_mining" ||
-          current.data.previousHash !== target.previousHash ||
-          current.data.previousTimestamp !== target.previousTimestamp ||
-          current.data.player !== target.player ||
-          current.data.team !== target.team ||
-          current.data.difficulty !== target.difficulty
-        ) {
-          // Target changed or mining was stopped, exit the loop
-          return;
-        }
-
+      let lastYield = performance.now();
+      while (this.currentMiningRequest.data === target) {
         let hash: ArrayBuffer;
         try {
-          hash = await this.hash(current.data, nonce, encoder);
+          hash = await this.hash(target, nonce, encoder);
         } catch (error) {
+          if (this.currentMiningRequest.data !== target) {
+            return;
+          }
           const errorMessage =
             error instanceof Error ? error.message : String(error);
           const errorName = error instanceof Error ? error.name : "Unknown";
           const message = `Crypto operation failed (${errorName}): ${errorMessage}. Make sure you're using HTTPS or localhost, and your browser supports Web Crypto API in workers.`;
           this.sendError(message);
-          this.stopMining();
-          this.sendStatus("inactive");
+          return;
+        }
+
+        // Mining was stopped or given a new target while we were hashing
+        if (this.currentMiningRequest.data !== target) {
           return;
         }
 
@@ -144,41 +129,34 @@ class Miner {
         hashesChecked++;
 
         // Check if we found a valid hash
-        if (hashString >= current.data.difficulty) {
-          // Double-check that we're still mining the same target before sending success
-          // This prevents sending success for a target that was superseded
-          if (
-            this.isMiningLoopActive &&
-            this.currentMiningRequest.type === "start_mining" &&
-            this.currentMiningRequest.data.previousHash ===
-              target.previousHash &&
-            this.currentMiningRequest.data.previousTimestamp ===
-              target.previousTimestamp &&
-            this.currentMiningRequest.data.player === target.player &&
-            this.currentMiningRequest.data.team === target.team &&
-            this.currentMiningRequest.data.difficulty === target.difficulty
-          ) {
-            this.sendSuccess({
-              previousHash: target.previousHash,
-              previousTimestamp: target.previousTimestamp,
-              player: target.player,
-              team: target.team,
-              nonce: nonce,
-              hash: hashString,
-            });
-          }
+        if (hashString >= target.difficulty) {
+          this.sendSuccess({
+            previousHash: target.previousHash,
+            previousTimestamp: target.previousTimestamp,
+            player: target.player,
+            team: target.team,
+            nonce: nonce,
+            hash: hashString,
+          });
           return;
         }
         nonce++;
+
+        // Awaiting digests back to back starves the worker's event loop, so
+        // new targets, stops, and progress updates would wait until this loop
+        // ends. Go idle for a moment to let them through.
+        if (performance.now() - lastYield >= YIELD_INTERVAL_MS) {
+          await new Promise((resolve) => setTimeout(resolve, 0));
+          lastYield = performance.now();
+        }
       }
     } catch (error) {
-      this.stopMining();
       this.sendError(`Crypto operation failed: ${error}`);
-      return;
     } finally {
-      this.isMiningLoopActive = false;
-      this.sendStatus("inactive");
-      this.clearUpdateInterval();
+      // we should only shutdown if the target hasn't since changed.
+      if (this.currentMiningRequest.data === target) {
+        this.stopMining();
+      }
     }
   }
 

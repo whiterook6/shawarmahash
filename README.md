@@ -175,7 +175,7 @@ mkdir -p ./data
 # Run the container
 docker run -d \
   --name shawarmahash \
-  -p 3000:3000 \
+  -p 127.0.0.1:3000:3000 \
   -v $(pwd)/data:/app/data \
   -e NODE_ENV=production \
   -e IDENTITY_SECRET=your-secret-key-here \

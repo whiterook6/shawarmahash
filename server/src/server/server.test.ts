@@ -184,6 +184,83 @@ describe("Server", () => {
     ]);
   });
 
+  describe("Chain head", () => {
+    const block = {
+      index: 7,
+      player: "AAA",
+      team: "TST",
+      identity: "b989bcb4a39c769d",
+      timestamp: 1234,
+      nonce: 1,
+      hash: "fffff000000000000000000000000001",
+      previousHash: "fffff000000000000000000000000000",
+    };
+    const chainState = {
+      recent: [block],
+      difficulty: "fffff000000000000000000000000000",
+    };
+
+    test("GET /api/teams/:team has index -1 when there is no chain", async () => {
+      const response = await server.inject({
+        method: "GET",
+        url: "/api/teams/TST",
+      });
+      expect(response.statusCode).toBe(200);
+      expect(response.json()).toMatchObject({ team: "TST", index: -1 });
+    });
+
+    test("GET /api/teams/:team has the index of the last block", async (context) => {
+      context.mock.method(game, "getChainState", () => chainState);
+
+      const response = await server.inject({
+        method: "GET",
+        url: "/api/teams/TST",
+      });
+      expect(response.statusCode).toBe(200);
+      expect(response.json()).toMatchObject({
+        team: "TST",
+        index: 7,
+        previousHash: block.hash,
+      });
+    });
+
+    test("POST /api/teams/:team/chain responds with the team", async (context) => {
+      context.mock.method(game, "submitBlock", async () => chainState);
+
+      const response = await server.inject({
+        method: "POST",
+        url: "/api/teams/TST/chain",
+        payload: {
+          previousHash: block.previousHash,
+          player: "AAA",
+          identity: block.identity,
+          nonce: 1,
+          hash: block.hash,
+        },
+      });
+      expect(response.statusCode).toBe(200);
+      expect(response.json()).toMatchObject({
+        team: "TST",
+        recent: [{ index: 7 }],
+      });
+    });
+  });
+
+  test("Rate limits are per forwarded client IP", async () => {
+    const remainingFor = async (ip: string) => {
+      const response = await server.inject({
+        method: "GET",
+        url: "/api/teams",
+        headers: { "x-forwarded-for": ip },
+      });
+      return Number(response.headers["x-ratelimit-remaining"]);
+    };
+
+    const first = await remainingFor("203.0.113.1");
+    expect(await remainingFor("203.0.113.1")).toBe(first - 1);
+    expect(await remainingFor("203.0.113.2")).toBe(first);
+  });
+
   describe("POST /api/teams/:team/chain - data field validation", () => {
     test("Accepts valid object for data field", async (context) => {
       context.mock.method(game, "submitBlock", async () => ({

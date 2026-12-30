@@ -1,5 +1,7 @@
 export type TeamMiningTarget = {
   team: string;
+  /** Index of the chain's last block, or -1 if there is no chain yet */
+  index: number;
   previousHash: string;
   previousTimestamp: number;
   difficulty: string;

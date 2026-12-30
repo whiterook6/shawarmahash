@@ -5,8 +5,8 @@ import type {
   MiningProgressResponse,
   MiningResponse,
   MiningSuccessResponse,
+  MiningTarget,
   StartMiningRequest,
-  TeamMiningTarget,
 } from "./mining.types";
 
 export const MiningProvider = ({ children }: { children: React.ReactNode }) => {
@@ -79,7 +79,7 @@ export const MiningProvider = ({ children }: { children: React.ReactNode }) => {
     };
   }, []);
 
-  const startMining = useCallback((target: TeamMiningTarget) => {
+  const startMining = useCallback((target: MiningTarget) => {
     if (!minerRef.current) {
       return;
     }
