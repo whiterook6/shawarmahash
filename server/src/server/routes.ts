@@ -30,7 +30,7 @@ export const loadRoutes = (fastify: FastifyInstance) => {
   );
   fastify.get(
     "/api/players/me/score",
-    PlayersSchemas.getPlayerScore,
+    PlayersSchemas.getMyScore,
     PlayersController.getMyScore,
   );
   fastify.get(

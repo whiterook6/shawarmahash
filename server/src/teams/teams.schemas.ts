@@ -48,7 +48,7 @@ export const TeamsSchemas = {
   },
   getTeamScore: {
     schema: {
-      Params: {
+      params: {
         type: "object",
         properties: {
           team: TeamsSchemaRefs.teamName,
@@ -82,7 +82,7 @@ export const TeamsSchemas = {
   },
   getTeamPlayers: {
     schema: {
-      Params: {
+      params: {
         type: "object",
         properties: {
           team: TeamsSchemaRefs.teamName,
@@ -93,7 +93,15 @@ export const TeamsSchemas = {
       response: {
         200: {
           type: "array",
-          items: PlayersSchemaRefs.playerName,
+          items: {
+            type: "object",
+            properties: {
+              player: PlayersSchemaRefs.playerName,
+              identity: IdentitySchemaRefs.identity,
+            },
+            required: ["player", "identity"],
+            additionalProperties: false,
+          },
           additionalItems: false,
         },
       },
@@ -101,7 +109,7 @@ export const TeamsSchemas = {
   },
   getTeam: {
     schema: {
-      Params: {
+      params: {
         type: "object",
         properties: {
           team: TeamsSchemaRefs.teamName,
@@ -134,7 +142,7 @@ export const TeamsSchemas = {
   },
   submitBlock: {
     schema: {
-      Params: {
+      params: {
         type: "object",
         properties: {
           team: TeamsSchemaRefs.teamName,
@@ -142,7 +150,7 @@ export const TeamsSchemas = {
         required: ["team"],
         additionalProperties: false,
       },
-      Body: {
+      body: {
         type: "object",
         properties: {
           previousHash: TeamsSchemaRefs.hashCode,

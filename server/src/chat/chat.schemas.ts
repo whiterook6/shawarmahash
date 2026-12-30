@@ -29,7 +29,7 @@ export const ChatSchemas = {
   },
   getTeamChatMessages: {
     schema: {
-      Params: {
+      params: {
         type: "object",
         properties: {
           team: TeamsSchemaRefs.teamName,
@@ -48,7 +48,7 @@ export const ChatSchemas = {
   },
   getPlayerChatMessages: {
     schema: {
-      Params: {
+      params: {
         type: "object",
         properties: {
           player: PlayersSchemaRefs.playerName,

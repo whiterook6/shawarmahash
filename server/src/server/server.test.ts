@@ -159,6 +159,23 @@ describe("Server", () => {
     expect(response.json()).toEqual([]);
   });
 
+  test("It can get team players as player objects", async (context) => {
+    context.mock.method(game, "getTeamPlayers", () => [
+      { player: "AAA", identity: "b989bcb4a39c769d" },
+      { player: "BBB", identity: "b989bcb4a39c769e" },
+    ]);
+
+    const response = await server.inject({
+      method: "GET",
+      url: "/api/teams/TST/players",
+    });
+    expect(response.statusCode).toBe(200);
+    expect(response.json()).toEqual([
+      { player: "AAA", identity: "b989bcb4a39c769d" },
+      { player: "BBB", identity: "b989bcb4a39c769e" },
+    ]);
+  });
+
   test("It can get players and their scores", async (context) => {
     context.mock.method(game, "getAllPlayerScores", () => [
       {

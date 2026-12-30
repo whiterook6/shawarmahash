@@ -32,9 +32,24 @@ export const PlayersSchemas = {
       },
     },
   },
+  getMyScore: {
+    schema: {
+      response: {
+        200: {
+          type: "object",
+          properties: {
+            identity: IdentitySchemaRefs.identity,
+            score: { type: "number" },
+          },
+          required: ["identity", "score"],
+          additionalProperties: false,
+        },
+      },
+    },
+  },
   getPlayerScore: {
     schema: {
-      Params: {
+      params: {
         type: "object",
         properties: {
           identity: IdentitySchemaRefs.identity,
