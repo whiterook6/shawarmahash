@@ -25,7 +25,6 @@ import { PlayerScore } from "../components/Player";
 import { Row } from "../components/Row";
 import { LiveScoreList, ScoreList } from "../components/ScoreRow";
 import { Stack } from "../components/Stack";
-import { TeamScore } from "../components/Team";
 import { TopThree } from "../components/TopThree";
 import { IdentityContext } from "../identity/identity.context";
 import { Miner } from "./Miner";
@@ -99,12 +98,14 @@ export const App = () => {
   const allTimePodium = topPlayers.slice(0, 3);
   const allTimeRest = topPlayers.slice(3);
   const activePlayerScores = byScoreDesc(leaderboard?.activePlayerScores ?? []);
-  const activeTeams = byScoreDesc(leaderboard?.activeTeamScores ?? []);
   const liveIdentities = (
     activePlayers ??
     leaderboard?.activePlayerScores ??
     []
   ).map((entry) => entry.identity);
+  const currentTeamScore =
+    leaderboard?.activeTeamScores.find((entry) => entry.team === team)?.score ??
+    leaderboard?.topTeams.find((entry) => entry.team === team)?.score;
 
   const NAME_REGEX = /^[A-Z]{3}$/;
   const sanitizeName = (value: string) =>
@@ -186,7 +187,7 @@ export const App = () => {
             ) : null}
           </Panel>
           <Panel>
-            <h3>Live Leaderboard</h3>
+            <h3>Online Now</h3>
             <LiveScoreList>
               {activePlayerScores.map((entry) => (
                 <PlayerScore
@@ -194,19 +195,6 @@ export const App = () => {
                   name={entry.player}
                   score={entry.score}
                   highlight={entry.identity === publicIdentity}
-                />
-              ))}
-            </LiveScoreList>
-          </Panel>
-          <Panel>
-            <h3>Live Teams</h3>
-            <LiveScoreList>
-              {activeTeams.map((entry) => (
-                <TeamScore
-                  key={entry.team}
-                  name={entry.team}
-                  score={entry.score}
-                  highlight={entry.team === team}
                 />
               ))}
             </LiveScoreList>
@@ -219,7 +207,10 @@ export const App = () => {
       <RightPanel>
         <Stack>
           <Panel>
-            <h2>Team{team ? `: ${team}` : ""}</h2>
+            <h2>
+              Team{team ? `: ${team}` : ""}
+              {currentTeamScore !== undefined ? ` · ${currentTeamScore}` : ""}
+            </h2>
             <h3>Online Now</h3>
             <LiveScoreList>
               {teamLiveNow.map((entry) => (
