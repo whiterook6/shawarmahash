@@ -1,8 +1,9 @@
-import { Check, Medal, X } from "lucide-react";
+import { Check, X } from "lucide-react";
 import { useCallback, useContext, useEffect, useState } from "react";
 import { BroadcastContext } from "../broadcast/broadcast.context";
 import type {
   ActivePlayersMessage,
+  ConnectionMessage,
   PlayerJoinedMessage,
   ScoresUpdateMessage,
   TeamCreatedMessage,
@@ -20,11 +21,17 @@ import {
   RightPanel,
 } from "../components/Layout";
 import { Panel } from "../components/Panel";
+import { PlayerScore } from "../components/Player";
 import { Row } from "../components/Row";
+import { LiveScoreList, ScoreList } from "../components/ScoreRow";
 import { Stack } from "../components/Stack";
-import { Table, TBody, TD, TH, THead, TR } from "../components/Table";
+import { TeamScore } from "../components/Team";
+import { TopThree } from "../components/TopThree";
 import { IdentityContext } from "../identity/identity.context";
 import { Miner } from "./Miner";
+
+const byScoreDesc = <T extends { score: number }>(items: T[]) =>
+  [...items].sort((a, b) => b.score - a.score);
 
 export const App = () => {
   const [leaderboard, setLeaderboard] = useState<
@@ -33,6 +40,7 @@ export const App = () => {
   const [activePlayers, setActivePlayers] = useState<
     ActivePlayersMessage["payload"] | null
   >(null);
+  const [publicIdentity, setPublicIdentity] = useState<string>();
 
   const broadcastContext = useContext(BroadcastContext);
   const {
@@ -43,8 +51,9 @@ export const App = () => {
   const identityContext = useContext(IdentityContext);
   const { identity, team, player, setTeam, setPlayer } = identityContext;
 
-  const teamLiveNow =
-    activePlayers?.filter((player) => player.team === team) ?? [];
+  const teamLiveNow = byScoreDesc(
+    activePlayers?.filter((onlinePlayer) => onlinePlayer.team === team) ?? [],
+  );
 
   useEffect(() => {
     if (!identity || !team || !player) {
@@ -67,6 +76,11 @@ export const App = () => {
           console.log("New team created via SSE:", teamCreated);
           break;
         }
+        case "connection": {
+          const connection = message as ConnectionMessage;
+          setPublicIdentity(connection.payload.identity);
+          break;
+        }
         case "scoresUpdate":
           setLeaderboard(message.payload);
           break;
@@ -82,8 +96,15 @@ export const App = () => {
   }, [identity, team, player, connectBroadcast, disconnectBroadcast]);
 
   const topPlayers = leaderboard?.topPlayers?.slice(0, 5) ?? [];
-  const activePlayerScores = leaderboard?.activePlayerScores ?? [];
-  const activeTeams = leaderboard?.activeTeamScores ?? [];
+  const allTimePodium = topPlayers.slice(0, 3);
+  const allTimeRest = topPlayers.slice(3);
+  const activePlayerScores = byScoreDesc(leaderboard?.activePlayerScores ?? []);
+  const activeTeams = byScoreDesc(leaderboard?.activeTeamScores ?? []);
+  const liveIdentities = (
+    activePlayers ??
+    leaderboard?.activePlayerScores ??
+    []
+  ).map((entry) => entry.identity);
 
   const NAME_REGEX = /^[A-Z]{3}$/;
   const sanitizeName = (value: string) =>
@@ -145,66 +166,50 @@ export const App = () => {
       <LeftPanel>
         <Stack>
           <Panel>
-            <h3>
-              <Row>
-                <Medal />
-                <span>All Time Leaderboard</span>
-              </Row>
-            </h3>
-            <Table>
-              <THead>
-                <TR>
-                  <TH>Name</TH>
-                  <TH>Score</TH>
-                </TR>
-              </THead>
-              <TBody>
-                {topPlayers.map((player) => (
-                  <TR key={`${player.identity}-${player.player}`}>
-                    <TD>@{player.player}</TD>
-                    <TD>{player.score}</TD>
-                  </TR>
+            <h2>All Time Leaderboard</h2>
+            <TopThree
+              entries={allTimePodium}
+              highlightIdentity={publicIdentity}
+              liveIdentities={liveIdentities}
+            />
+            {allTimeRest.length > 0 ? (
+              <ScoreList>
+                {allTimeRest.map((entry) => (
+                  <PlayerScore
+                    key={`${entry.identity}-${entry.player}`}
+                    name={entry.player}
+                    score={entry.score}
+                    highlight={entry.identity === publicIdentity}
+                  />
                 ))}
-              </TBody>
-            </Table>
+              </ScoreList>
+            ) : null}
           </Panel>
           <Panel>
             <h3>Live Leaderboard</h3>
-            <Table>
-              <THead>
-                <TR>
-                  <TH>Name</TH>
-                  <TH>Score</TH>
-                </TR>
-              </THead>
-              <TBody>
-                {activePlayerScores.map((player) => (
-                  <TR key={`${player.identity}-${player.player}`}>
-                    <TD>@{player.player}</TD>
-                    <TD>{player.score}</TD>
-                  </TR>
-                ))}
-              </TBody>
-            </Table>
+            <LiveScoreList>
+              {activePlayerScores.map((entry) => (
+                <PlayerScore
+                  key={`${entry.identity}-${entry.player}`}
+                  name={entry.player}
+                  score={entry.score}
+                  highlight={entry.identity === publicIdentity}
+                />
+              ))}
+            </LiveScoreList>
           </Panel>
           <Panel>
             <h3>Live Teams</h3>
-            <Table>
-              <THead>
-                <TR>
-                  <TH>Team</TH>
-                  <TH>Score</TH>
-                </TR>
-              </THead>
-              <TBody>
-                {activeTeams.map((team) => (
-                  <TR key={team.team}>
-                    <TD>#{team.team}</TD>
-                    <TD>{team.score}</TD>
-                  </TR>
-                ))}
-              </TBody>
-            </Table>
+            <LiveScoreList>
+              {activeTeams.map((entry) => (
+                <TeamScore
+                  key={entry.team}
+                  name={entry.team}
+                  score={entry.score}
+                  highlight={entry.team === team}
+                />
+              ))}
+            </LiveScoreList>
           </Panel>
         </Stack>
       </LeftPanel>
@@ -216,22 +221,16 @@ export const App = () => {
           <Panel>
             <h2>Team{team ? `: ${team}` : ""}</h2>
             <h3>Online Now</h3>
-            <Table>
-              <THead>
-                <TR>
-                  <TH>Name</TH>
-                  <TH>Score</TH>
-                </TR>
-              </THead>
-              <TBody>
-                {teamLiveNow.map((player) => (
-                  <TR key={`${player.identity}-${player.player}`}>
-                    <TD>@{player.player}</TD>
-                    <TD>{player.score}</TD>
-                  </TR>
-                ))}
-              </TBody>
-            </Table>
+            <LiveScoreList>
+              {teamLiveNow.map((entry) => (
+                <PlayerScore
+                  key={`${entry.identity}-${entry.player}`}
+                  name={entry.player}
+                  score={entry.score}
+                  highlight={entry.identity === publicIdentity}
+                />
+              ))}
+            </LiveScoreList>
           </Panel>
           <Chat />
         </Stack>
