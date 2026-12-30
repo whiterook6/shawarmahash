@@ -11,6 +11,7 @@ export type ConnectionMessage = {
   type: "connection";
   payload: {
     status: "open";
+    identity: string;
   };
 };
 

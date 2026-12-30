@@ -359,7 +359,7 @@ export async function createServer(
       // Send initial connection message
       try {
         reply.raw.write(
-          `data: ${JSON.stringify({ type: "connection", payload: { status: "open" } })}\n\n`,
+          `data: ${JSON.stringify({ type: "connection", payload: { status: "open", identity: derivedIdentity } })}\n\n`,
         );
       } catch {
         // Client may have disconnected immediately
