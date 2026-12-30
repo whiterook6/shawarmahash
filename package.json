@@ -1,5 +1,4 @@
 {
-  "packageManager": "yarn@1.22.22",
   "devDependencies": {
     "husky": "^9.1.7",
     "lint-staged": "^16.2.7"
@@ -9,12 +8,12 @@
   },
   "lint-staged": {
     "server/src/**/*.ts": [
-      "cd server && eslint src --fix",
-      "cd server && prettier --write src"
+      "cd server && eslint --fix",
+      "cd server && prettier --write"
     ],
-    "webui/src/**/*.ts": [
-      "cd webui && eslint src --fix",
-      "cd webui && prettier --write src"
+    "webui/src/**/*.{ts,tsx}": [
+      "cd webui && eslint --fix",
+      "cd webui && prettier --write"
     ]
   }
 }

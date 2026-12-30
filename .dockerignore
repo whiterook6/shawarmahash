@@ -1,7 +1,7 @@
 # Dependencies
 node_modules/
 **/node_modules/
-# Keep yarn.lock files for reproducible builds
+# Keep package-lock.json files for reproducible builds
 
 # Build outputs (but keep build scripts)
 server/output/

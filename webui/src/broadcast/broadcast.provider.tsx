@@ -11,6 +11,10 @@ export const BroadcastProvider = ({
   const [connectionError, setConnectionError] = useState<Error | undefined>();
   const handlersRef = useRef<Set<BroadcastCallback>>(new Set());
   const eventSourceRef = useRef<EventSource | null>(null);
+  const retryTimerRef = useRef<number | undefined>(undefined);
+  const connectRef = useRef<
+    (params: { team: string; player: string; identity: string }) => void
+  >(() => {});
 
   const onOpen = useCallback(() => {
     setIsConnected(true);
@@ -48,6 +52,7 @@ export const BroadcastProvider = ({
   }, []);
 
   const disconnect = useCallback(() => {
+    clearTimeout(retryTimerRef.current);
     const current = eventSourceRef.current;
     if (!current) {
       return;
@@ -84,9 +89,26 @@ export const BroadcastProvider = ({
       next.addEventListener("open", onOpen);
       next.addEventListener("message", onMessage);
       next.addEventListener("error", onError);
+
+      // Browsers retry dropped connections themselves, but give up after an
+      // HTTP error (eg a 502 during a deploy), so reconnect manually.
+      next.addEventListener("error", () => {
+        if (
+          next.readyState !== EventSource.CLOSED ||
+          eventSourceRef.current !== next
+        ) {
+          return;
+        }
+        clearTimeout(retryTimerRef.current);
+        retryTimerRef.current = window.setTimeout(
+          () => connectRef.current(params),
+          2000 + Math.random() * 3000,
+        );
+      });
     },
     [disconnect, onOpen, onMessage, onError],
   );
+  connectRef.current = connect;
 
   // Subscribe to events (returns unsubscribe function)
   const subscribe = useCallback((handler: BroadcastCallback) => {

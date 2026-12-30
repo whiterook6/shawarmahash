@@ -261,11 +261,19 @@ export const schemas = {
           type: "object",
           properties: {
             team: schemaRefs.teamName,
+            /** Index of the chain's last block, or -1 if there is no chain yet */
+            index: { type: "integer" },
             previousHash: schemaRefs.hashCode,
             previousTimestamp: { type: "number" },
             difficulty: { type: "string" },
           },
-          required: ["team", "previousHash", "previousTimestamp", "difficulty"],
+          required: [
+            "team",
+            "index",
+            "previousHash",
+            "previousTimestamp",
+            "difficulty",
+          ],
           additionalProperties: false,
         },
       },
@@ -301,6 +309,7 @@ export const schemas = {
         200: {
           type: "object",
           properties: {
+            team: schemaRefs.teamName,
             recent: {
               type: "array",
               items: {
@@ -333,7 +342,7 @@ export const schemas = {
             },
             difficulty: { type: "string" },
           },
-          required: ["recent", "difficulty"],
+          required: ["team", "recent", "difficulty"],
           additionalProperties: false,
         },
       },

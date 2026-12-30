@@ -25,6 +25,9 @@ export async function createServer(
 ) {
   const fastify = Fastify({
     logger: false,
+    // Behind Caddy, so take the client IP from X-Forwarded-For. Otherwise every
+    // player shares one rate limit bucket.
+    trustProxy: true,
   });
 
   fastify.register(helmet, {
@@ -35,7 +38,7 @@ export async function createServer(
     },
   });
   fastify.register(rateLimit, {
-    max: 100,
+    max: 250,
     timeWindow: "1m",
   });
 
@@ -257,6 +260,7 @@ export async function createServer(
       if (recent.length === 0) {
         return reply.status(200).send({
           team: request.params.team,
+          index: -1,
           previousHash: Block.GENESIS_PREVIOUS_HASH,
           previousTimestamp: 0,
           difficulty: Difficulty.DEFAULT_DIFFICULTY_HASH,
@@ -267,6 +271,7 @@ export async function createServer(
       const lastBlock = recent[recent.length - 1];
       return reply.status(200).send({
         team: request.params.team,
+        index: lastBlock.index,
         previousHash: lastBlock.hash,
         previousTimestamp: lastBlock.timestamp,
         difficulty: chainState.difficulty,
@@ -321,7 +326,8 @@ export async function createServer(
   // GET /api/events: Server-Sent Events endpoint
   fastify.get(
     "/api/events",
-    schemas.getEvents,
+    // A 429 permanently closes an EventSource, so don't rate limit the stream
+    { ...schemas.getEvents, config: { rateLimit: false } },
     async (
       request: FastifyRequest<{
         Querystring: {

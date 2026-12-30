@@ -1,5 +1,7 @@
 export type TeamMiningTarget = {
   team: string;
+  /** Index of the chain's last block, or -1 if there is no chain yet */
+  index: number;
   previousHash: string;
   previousTimestamp: number;
   difficulty: string;
@@ -29,9 +31,7 @@ export type MiningStatusRequest = {
 };
 
 export type MiningRequest =
-  | StartMiningRequest
-  | StopMiningRequest
-  | MiningStatusRequest;
+  StartMiningRequest | StopMiningRequest | MiningStatusRequest;
 
 export type MiningProgressResponse = {
   type: "mining_progress";

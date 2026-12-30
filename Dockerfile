@@ -5,26 +5,26 @@ FROM node:24-alpine AS webui-builder
 WORKDIR /app/webui
 
 # Copy webui package files
-COPY webui/package.json webui/yarn.lock ./
+COPY webui/package.json webui/package-lock.json ./
 
 # Install webui dependencies
-RUN yarn install --frozen-lockfile
+RUN npm ci
 
 # Copy webui source
 COPY webui/ ./
 
 # Build webui for production
-RUN yarn build
+RUN npm run build
 
 # Stage 2: Build Server
 FROM node:24-alpine AS server-builder
 WORKDIR /app/server
 
 # Copy server package files
-COPY server/package.json server/yarn.lock ./
+COPY server/package.json server/package-lock.json ./
 
 # Install server dependencies
-RUN yarn install --frozen-lockfile
+RUN npm ci
 
 # Copy server source
 COPY server/ ./
@@ -33,15 +33,15 @@ COPY server/ ./
 # GIT_HASH will be set at build time or default to "docker-build"
 ARG GIT_HASH=docker-build
 ENV GIT_HASH=${GIT_HASH}
-RUN yarn prod:build
+RUN npm run prod:build
 
 # Stage 3: Final Runtime Image
 FROM node:24-alpine
 WORKDIR /app
 
 # Install only production dependencies for server
-COPY server/package.json server/yarn.lock ./
-RUN yarn install --frozen-lockfile --production
+COPY server/package.json server/package-lock.json ./
+RUN npm ci --omit=dev
 
 # Copy built server from builder
 COPY --from=server-builder /app/server/output ./output

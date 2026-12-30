@@ -19,7 +19,7 @@ This approach allows for:
 
 ### Prerequisites
 
-- Node.js 22.5.1+ (to support node:sqlite) and Yarn
+- Node.js 22.5.1+ (to support node:sqlite) and npm
 - For Docker: Docker and Docker Compose
 
 ### Environment Variables
@@ -54,8 +54,8 @@ The webui uses Vite for development with hot module replacement and proxying to 
 
 ```bash
 cd webui
-yarn install
-yarn dev
+npm install
+npm run dev
 ```
 
 This will start the Vite dev server (typically on `http://localhost:5173`) with API requests proxied to `http://localhost:3000`. You'll probably see error HTTP responses if the API server itself isn't also running on :3000. See the next section:
@@ -66,14 +66,14 @@ In a separate terminal:
 
 ```bash
 cd server
-yarn install
+npm install
 
 # Create .env file with required variables
 cp .env.sample .env
 # Edit .env and set IDENTITY_SECRET, NODE_ENV, etc.
 
 # Build in development mode
-yarn dev:build
+npm run dev:build
 
 # Run the server
 node output/index.js
@@ -87,8 +87,8 @@ The server will start on `http://localhost:3000`.
 
 ```bash
 cd webui
-yarn install
-yarn build
+npm install
+npm run build
 ```
 
 This creates a production build in `webui/dist/` that can be served statically.
@@ -97,14 +97,14 @@ This creates a production build in `webui/dist/` that can be served statically.
 
 ```bash
 cd server
-yarn install
+npm install
 
 # Create .env file with required variables
 cp .env.sample .env
 # Edit .env and set IDENTITY_SECRET, NODE_ENV=production, etc.
 
 # Build for production
-yarn prod:build
+npm run prod:build
 ```
 
 This creates a production build in `server/output/` with bundled and minified code.
@@ -175,7 +175,7 @@ mkdir -p ./data
 # Run the container
 docker run -d \
   --name shawarmahash \
-  -p 3000:3000 \
+  -p 127.0.0.1:3000:3000 \
   -v $(pwd)/data:/app/data \
   -e NODE_ENV=production \
   -e IDENTITY_SECRET=your-secret-key-here \

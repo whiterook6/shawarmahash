@@ -7,13 +7,12 @@
   "engines": {
     "node": ">=22.5.1"
   },
-  "packageManager": "yarn@1.22.22",
   "type": "module",
   "main": "dist/index.js",
   "lint-staged": {
     "src/**/*.ts": [
-      "eslint src --fix",
-      "prettier --write src"
+      "eslint --fix",
+      "prettier --write"
     ]
   },
   "prettier": {

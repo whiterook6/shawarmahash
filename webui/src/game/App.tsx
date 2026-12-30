@@ -161,7 +161,7 @@ export const App = () => {
               <TBody>
                 {topPlayers.map((player) => (
                   <TR key={`${player.identity}-${player.player}`}>
-                    <TD>{player.player}</TD>
+                    <TD>@{player.player}</TD>
                     <TD>{player.score}</TD>
                   </TR>
                 ))}
@@ -180,7 +180,7 @@ export const App = () => {
               <TBody>
                 {activePlayerScores.map((player) => (
                   <TR key={`${player.identity}-${player.player}`}>
-                    <TD>{player.player}</TD>
+                    <TD>@{player.player}</TD>
                     <TD>{player.score}</TD>
                   </TR>
                 ))}
@@ -199,7 +199,7 @@ export const App = () => {
               <TBody>
                 {activeTeams.map((team) => (
                   <TR key={team.team}>
-                    <TD>{team.team}</TD>
+                    <TD>#{team.team}</TD>
                     <TD>{team.score}</TD>
                   </TR>
                 ))}
@@ -226,7 +226,7 @@ export const App = () => {
               <TBody>
                 {teamLiveNow.map((player) => (
                   <TR key={`${player.identity}-${player.player}`}>
-                    <TD>{player.player}</TD>
+                    <TD>@{player.player}</TD>
                     <TD>{player.score}</TD>
                   </TR>
                 ))}
