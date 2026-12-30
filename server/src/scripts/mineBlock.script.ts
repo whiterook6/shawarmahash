@@ -4,7 +4,7 @@ import dotenv from "dotenv";
 import { Block } from "../block/block";
 import { Difficulty } from "../difficulty/difficulty";
 import { Timestamp } from "../timestamp/timestamp";
-import { IdentityController } from "../identity/identity.controller";
+import { IdentityService } from "../identity/identity.service";
 
 const run = async () => {
   dotenv.config();
@@ -73,9 +73,10 @@ const run = async () => {
   const difficultyTarget = argv.difficultyTarget;
   const team = argv.team;
   const index = argv.index;
+  const identityService = new IdentityService();
   const identityToken =
-    argv.identity ?? IdentityController.generateIdentityToken();
-  const derivedIdentity = IdentityController.generateDerivedIdentityToken({
+    argv.identity ?? identityService.generateIdentityToken();
+  const derivedIdentity = identityService.generateDerivedIdentityToken({
     identityToken,
     secret: process.env.IDENTITY_SECRET,
   });

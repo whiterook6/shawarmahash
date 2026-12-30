@@ -7,6 +7,7 @@ import test, { after, before, describe } from "node:test";
 import { Broadcast } from "../broadcast/broadcast";
 import { Chat } from "../chat/chat";
 import { DatabaseController } from "../database/database.controller";
+import { setAppContext } from "../context";
 import { EnvController } from "../env";
 import { Game } from "../game/game";
 import { createServer } from "./server";
@@ -42,7 +43,14 @@ describe("Server", () => {
     chat = new Chat();
     chat.setBroadcast(broadcast);
     chat.setDatabase(database);
-    server = await createServer(game, broadcast, database, chat);
+    setAppContext({
+      game,
+      chat,
+      broadcast,
+      database,
+      startTime: new Date(),
+    });
+    server = await createServer();
     await server.ready();
   });
 
@@ -149,6 +157,23 @@ describe("Server", () => {
     });
     expect(response.statusCode).toBe(200);
     expect(response.json()).toEqual([]);
+  });
+
+  test("It can get team players as player objects", async (context) => {
+    context.mock.method(game, "getTeamPlayers", () => [
+      { player: "AAA", identity: "b989bcb4a39c769d" },
+      { player: "BBB", identity: "b989bcb4a39c769e" },
+    ]);
+
+    const response = await server.inject({
+      method: "GET",
+      url: "/api/teams/TST/players",
+    });
+    expect(response.statusCode).toBe(200);
+    expect(response.json()).toEqual([
+      { player: "AAA", identity: "b989bcb4a39c769d" },
+      { player: "BBB", identity: "b989bcb4a39c769e" },
+    ]);
   });
 
   test("It can get players and their scores", async (context) => {

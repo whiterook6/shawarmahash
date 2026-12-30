@@ -8,6 +8,7 @@ import { Announcer } from "./announcer";
 import { Chat } from "./chat/chat";
 import { startHealthcheckPing } from "./healthcheck";
 import { DatabaseController } from "./database/database.controller";
+import { setAppContext } from "./context";
 
 // Start server
 const start = async () => {
@@ -40,7 +41,15 @@ const start = async () => {
   announcer.setGame(game);
   announcer.start();
 
-  const fastify = await createServer(game, broadcast, database, chat);
+  setAppContext({
+    game,
+    chat,
+    broadcast,
+    database,
+    startTime: new Date(),
+  });
+
+  const fastify = await createServer();
   let stopHealthcheckPing: (() => void) | null = null;
 
   const shutdown = async () => {
