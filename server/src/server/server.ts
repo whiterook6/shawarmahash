@@ -95,7 +95,7 @@ export async function createServer(
     },
   );
 
-  // GET /api/players/top: get the top 10 players and their scores (PlayerScore[])
+  // GET /api/players/top: get the top 10 identities and their scores (PlayerScore[])
   fastify.get(
     "/api/players/top",
     schemas.getTopPlayers,
@@ -115,7 +115,7 @@ export async function createServer(
     },
   );
 
-  // GET /api/players: get a list of players and their scores (PlayerScore[])
+  // GET /api/players: get a list of identities and their scores (PlayerScore[])
   fastify.get(
     "/api/players",
     schemas.getPlayers,

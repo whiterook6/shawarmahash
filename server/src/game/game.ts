@@ -117,24 +117,34 @@ export class Game {
   }
 
   getAllPlayerScores(): PlayerScore[] {
-    const allPlayers = new Map<string, PlayerScore>();
+    const allPlayers = new Map<
+      string,
+      PlayerScore & { lastTimestamp: number }
+    >();
     for (const chain of this.chains.values()) {
-      const playerScores = Score.getAllPlayerScores(chain);
-      for (const playerScore of playerScores) {
-        const key = `${playerScore.player}-${playerScore.identity}`;
-        const current = allPlayers.get(key) || {
-          player: playerScore.player,
-          identity: playerScore.identity,
-          score: 0,
-        };
-        current.score += playerScore.score;
-        allPlayers.set(key, current);
+      for (const block of chain) {
+        const current = allPlayers.get(block.identity);
+        if (!current) {
+          allPlayers.set(block.identity, {
+            player: block.player,
+            identity: block.identity,
+            score: 1,
+            lastTimestamp: block.timestamp,
+          });
+          continue;
+        }
+
+        current.score += 1;
+        if (block.timestamp >= current.lastTimestamp) {
+          current.player = block.player;
+          current.lastTimestamp = block.timestamp;
+        }
       }
     }
 
-    return Array.from(allPlayers.values()).sort((a, b) =>
-      a.player.localeCompare(b.player),
-    );
+    return Array.from(allPlayers.values())
+      .map(({ player, identity, score }) => ({ player, identity, score }))
+      .sort((a, b) => a.player.localeCompare(b.player));
   }
 
   getTopTeams(): TeamScore[] {
