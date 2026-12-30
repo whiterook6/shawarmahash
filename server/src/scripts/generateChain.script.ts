@@ -6,7 +6,7 @@ import dotenv from "dotenv";
 import { Block } from "../block/block";
 import { Chain } from "../chain/chain";
 import { Miner } from "../miner/miner";
-import { IdentityController } from "../identity/identity.controller";
+import { IdentityService } from "../identity/identity.service";
 
 const run = async () => {
   dotenv.config();
@@ -54,9 +54,10 @@ const run = async () => {
   const player = argv.player;
   const team = argv.team;
   const numBlocks = argv.numBlocks;
+  const identityService = new IdentityService();
   const identityToken =
-    argv.identity ?? IdentityController.generateIdentityToken();
-  const derivedIdentity = IdentityController.generateDerivedIdentityToken({
+    argv.identity ?? identityService.generateIdentityToken();
+  const derivedIdentity = identityService.generateDerivedIdentityToken({
     identityToken,
     secret: process.env.IDENTITY_SECRET,
   });

@@ -7,6 +7,7 @@ import test, { after, before, describe } from "node:test";
 import { Broadcast } from "../broadcast/broadcast";
 import { Chat } from "../chat/chat";
 import { DatabaseController } from "../database/database.controller";
+import { setAppContext } from "../context";
 import { EnvController } from "../env";
 import { Game } from "../game/game";
 import { createServer } from "./server";
@@ -42,7 +43,14 @@ describe("Server", () => {
     chat = new Chat();
     chat.setBroadcast(broadcast);
     chat.setDatabase(database);
-    server = await createServer(game, broadcast, database, chat);
+    setAppContext({
+      game,
+      chat,
+      broadcast,
+      database,
+      startTime: new Date(),
+    });
+    server = await createServer();
     await server.ready();
   });
 
