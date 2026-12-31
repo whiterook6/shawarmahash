@@ -32,7 +32,7 @@ export type Block = {
   data?: Record<string, unknown>;
 };
 
-export const Block = {
+export const BlockController = {
   GENESIS_PREVIOUS_HASH: "ffffffffffffffffffffffffffffffff",
 
   calculateHash: (args: {
@@ -61,8 +61,8 @@ export const Block = {
     let nonce = 0;
     let hash = "";
     while (true) {
-      hash = Block.calculateHash({
-        previousHash: Block.GENESIS_PREVIOUS_HASH,
+      hash = BlockController.calculateHash({
+        previousHash: BlockController.GENESIS_PREVIOUS_HASH,
         previousTimestamp: 0, // previous timestamp is 0 for genesis block
         player,
         team,
@@ -78,7 +78,7 @@ export const Block = {
 
     return {
       hash,
-      previousHash: Block.GENESIS_PREVIOUS_HASH,
+      previousHash: BlockController.GENESIS_PREVIOUS_HASH,
       player,
       team,
       timestamp,
@@ -100,5 +100,19 @@ export const Block = {
 
   getRNG: (block: Block): seedrandom.PRNG => {
     return seedrandom.alea(block.hash);
+  },
+
+  fromDatabase: (row: Record<string, unknown>): Block => {
+    return {
+      hash: row.hash,
+      previousHash: row.previousHash,
+      index: row.index,
+      player: row.player,
+      team: row.team,
+      identity: row.identity,
+      timestamp: row.timestamp,
+      nonce: row.nonce,
+      data: typeof row.data === "string" ? JSON.parse(row.data) : undefined,
+    } as Block;
   },
 };

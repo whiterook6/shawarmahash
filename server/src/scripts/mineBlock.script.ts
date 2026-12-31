@@ -1,10 +1,10 @@
+import dotenv from "dotenv";
 import yargs from "yargs";
 import { hideBin } from "yargs/helpers";
-import dotenv from "dotenv";
-import { Block } from "../block/block";
+import { Block, BlockController } from "../block/block.controller";
 import { Difficulty } from "../difficulty/difficulty";
-import { Timestamp } from "../timestamp/timestamp";
 import { IdentityService } from "../identity/identity.service";
+import { Timestamp } from "../timestamp/timestamp";
 
 const run = async () => {
   dotenv.config();
@@ -89,7 +89,7 @@ const run = async () => {
   let nonce = 0;
   let hash = "";
   while (true) {
-    hash = Block.calculateHash({
+    hash = BlockController.calculateHash({
       previousHash,
       previousTimestamp,
       player,

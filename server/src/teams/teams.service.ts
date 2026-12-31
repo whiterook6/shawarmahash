@@ -1,7 +1,7 @@
 import { Mutex, MutexInterface } from "async-mutex";
-import { Block } from "../block/block";
+import { Block, BlockController } from "../block/block.controller";
 import { broadcast } from "../broadcast/instance";
-import { TO_TEAM } from "../broadcast/broadcast";
+import { TO_TEAM } from "../broadcast/broadcast.service";
 import { PlayerJoinedMessage } from "../broadcast/broadcast.types";
 import { Chain } from "../chain/chain";
 import { ChatService } from "../chat/chat.service";
@@ -108,7 +108,7 @@ export class TeamsService {
       )
       .all({ team }) as Record<string, unknown>[];
 
-    return rows.map((row) => this.mapBlock(row));
+    return rows.map((row) => BlockController.fromDatabase(row));
   }
 
   verifyChain(team: string): void {
@@ -135,7 +135,7 @@ export class TeamsService {
       return {
         team,
         index: -1,
-        previousHash: Block.GENESIS_PREVIOUS_HASH,
+        previousHash: BlockController.GENESIS_PREVIOUS_HASH,
         previousTimestamp: 0,
         difficulty: Difficulty.DEFAULT_DIFFICULTY_HASH,
       };
@@ -160,19 +160,9 @@ export class TeamsService {
       };
     }
 
-    const difficulty = Difficulty.getDifficultyTargetFromChain(chain);
     return {
-      recent: chain.slice(-5).map((block) => ({
-        hash: block.hash,
-        previousHash: block.previousHash,
-        player: block.player,
-        team: block.team,
-        identity: block.identity,
-        timestamp: block.timestamp,
-        nonce: block.nonce,
-        index: block.index,
-      })),
-      difficulty,
+      recent: chain.slice(-5),
+      difficulty: Difficulty.getDifficultyTargetFromChain(chain),
     };
   }
 
@@ -223,7 +213,8 @@ export class TeamsService {
     data?: Record<string, unknown>;
   }): ChainState {
     const { team, previousHash, identity, player } = args;
-    const isGenesisBlock = previousHash === Block.GENESIS_PREVIOUS_HASH;
+    const isGenesisBlock =
+      previousHash === BlockController.GENESIS_PREVIOUS_HASH;
     let newBlock: Block | undefined;
     let isNewPlayer = false;
 
@@ -367,21 +358,7 @@ export class TeamsService {
       )
       .all({ team, limit: DIFFICULTY_WINDOW }) as Record<string, unknown>[];
 
-    return rows.map((row) => this.mapBlock(row)).reverse();
-  }
-
-  private mapBlock(row: Record<string, unknown>): Block {
-    return {
-      hash: row.hash,
-      previousHash: row.previousHash,
-      index: row.index,
-      player: row.player,
-      team: row.team,
-      identity: row.identity,
-      timestamp: row.timestamp,
-      nonce: row.nonce,
-      data: typeof row.data === "string" ? JSON.parse(row.data) : undefined,
-    } as Block;
+    return rows.map((row) => BlockController.fromDatabase(row)).reverse();
   }
 
   private teamExists(team: string): boolean {

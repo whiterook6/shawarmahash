@@ -1,7 +1,7 @@
-import { Block } from "../block/block";
-import { broadcast } from "../broadcast/instance";
-import { TO_PLAYER, TO_TEAM } from "../broadcast/broadcast";
+import { Block } from "../block/block.controller";
+import { TO_PLAYER, TO_TEAM } from "../broadcast/broadcast.service";
 import type { ChatMessageReceivedMessage } from "../broadcast/broadcast.types";
+import { broadcast } from "../broadcast/instance";
 import { getDatabaseService } from "../database";
 import type { ChatMessage } from "./chat.types";
 

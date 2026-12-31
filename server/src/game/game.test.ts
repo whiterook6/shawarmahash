@@ -1,7 +1,7 @@
 import { afterEach, describe, it } from "node:test";
 import { join } from "node:path";
 import expect from "expect";
-import { Block } from "../block/block";
+import { BlockController } from "../block/block.controller";
 import {
   closeDatabase,
   getDatabaseService,
@@ -25,7 +25,7 @@ function insertScoreBlock(args: {
     )
     .run({
       hash: `${args.team}${args.index}`.padEnd(32, "0"),
-      previousHash: Block.GENESIS_PREVIOUS_HASH,
+      previousHash: BlockController.GENESIS_PREVIOUS_HASH,
       index: args.index,
       player: args.player,
       team: args.team,
