@@ -1,5 +1,5 @@
 import { Block, BlockController } from "../block/block.controller";
-import { Chain } from "../chain/chain";
+import { Chain } from "../chain/chain.controller";
 import { Difficulty } from "../difficulty/difficulty";
 import { Timestamp } from "../timestamp/timestamp";
 
