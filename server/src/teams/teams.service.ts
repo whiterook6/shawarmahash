@@ -98,6 +98,35 @@ export class TeamsService {
     return rows.map((row) => row.team);
   }
 
+  loadChain(team: string): Chain {
+    const rows = getDatabaseService()
+      .prepare(
+        `SELECT *
+         FROM blocks
+         WHERE team = :team
+         ORDER BY "index" ASC`,
+      )
+      .all({ team }) as Record<string, unknown>[];
+
+    return rows.map((row) => this.mapBlock(row));
+  }
+
+  verifyChain(team: string): void {
+    const chain = this.loadChain(team);
+    const verificationError = Chain.verifyChain(chain);
+    if (verificationError) {
+      throw new Error(
+        `Chain verification failed for ${team}: ${verificationError}`,
+      );
+    }
+  }
+
+  verifyAllChains(): void {
+    for (const team of this.getTeamNames()) {
+      this.verifyChain(team);
+    }
+  }
+
   getTeamMiningInfo(team: string): TeamMiningInfo {
     const chainState = this.getChainState(team);
     const recent = chainState.recent;
@@ -338,19 +367,21 @@ export class TeamsService {
       )
       .all({ team, limit: DIFFICULTY_WINDOW }) as Record<string, unknown>[];
 
-    return rows
-      .map((row) => ({
-        hash: row.hash,
-        previousHash: row.previousHash,
-        index: row.index,
-        player: row.player,
-        team: row.team,
-        identity: row.identity,
-        timestamp: row.timestamp,
-        nonce: row.nonce,
-        data: typeof row.data === "string" ? JSON.parse(row.data) : undefined,
-      }))
-      .reverse() as Block[];
+    return rows.map((row) => this.mapBlock(row)).reverse();
+  }
+
+  private mapBlock(row: Record<string, unknown>): Block {
+    return {
+      hash: row.hash,
+      previousHash: row.previousHash,
+      index: row.index,
+      player: row.player,
+      team: row.team,
+      identity: row.identity,
+      timestamp: row.timestamp,
+      nonce: row.nonce,
+      data: typeof row.data === "string" ? JSON.parse(row.data) : undefined,
+    } as Block;
   }
 
   private teamExists(team: string): boolean {

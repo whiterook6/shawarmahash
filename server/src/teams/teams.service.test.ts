@@ -2,7 +2,11 @@ import { afterEach, beforeEach, describe, it } from "node:test";
 import { join } from "node:path";
 import expect from "expect";
 import { Block } from "../block/block";
-import { closeDatabase, initializeDatabase } from "../database";
+import {
+  closeDatabase,
+  getDatabaseService,
+  initializeDatabase,
+} from "../database";
 import { EnvController } from "../env";
 import { NotFoundError } from "../error/errors";
 import { IdentityService } from "../identity/identity.service";
@@ -86,5 +90,57 @@ describe("TeamsService", () => {
 
     expect(nextState.recent.map((block) => block.index)).toEqual([0, 1]);
     expect(teamsService.getTeamMiningInfo("TST").index).toBe(1);
+    expect(() => teamsService.verifyAllChains()).not.toThrow();
+  });
+
+  it("accepts an empty database during chain verification", () => {
+    expect(() => new TeamsService().verifyAllChains()).not.toThrow();
+  });
+
+  it("rejects startup when a stored chain is invalid", async () => {
+    const derivedIdentity = new IdentityService().generateDerivedIdentityToken({
+      identityToken: IDENTITY_TOKEN,
+      secret: EnvController.env.IDENTITY_SECRET,
+    });
+    const genesis = Block.createGenesisBlock({
+      player: "AAA",
+      team: "TST",
+      identity: derivedIdentity,
+    });
+
+    const teamsService = new TeamsService();
+    const genesisState = await teamsService.submitBlock({
+      team: "TST",
+      previousHash: genesis.previousHash,
+      player: genesis.player,
+      nonce: genesis.nonce,
+      identity: IDENTITY_TOKEN,
+      hash: genesis.hash,
+    });
+    const next = Miner.mineBlock(genesisState.recent, {
+      player: "AAA",
+      team: "TST",
+      identity: derivedIdentity,
+    });
+    await teamsService.submitBlock({
+      team: "TST",
+      previousHash: next.previousHash,
+      player: next.player,
+      nonce: next.nonce,
+      identity: IDENTITY_TOKEN,
+      hash: next.hash,
+    });
+
+    getDatabaseService()
+      .prepare(
+        `UPDATE blocks
+         SET previousHash = :previousHash
+         WHERE team = :team AND "index" = 1`,
+      )
+      .run({ previousHash: "0".repeat(32), team: "TST" });
+
+    expect(() => teamsService.verifyAllChains()).toThrow(
+      /Chain verification failed for TST/,
+    );
   });
 });

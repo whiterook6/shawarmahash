@@ -5,6 +5,7 @@ import { EnvController } from "./env";
 import { Announcer } from "./announcer";
 import { startHealthcheckPing } from "./healthcheck";
 import { closeDatabase, initializeDatabase } from "./database";
+import { TeamsService } from "./teams";
 
 // Start server
 const start = async () => {
@@ -17,6 +18,16 @@ const start = async () => {
   const database = initializeDatabase(databasePath);
   database.createMigrationsTable();
   await database.runMigrations(migrationsPath);
+
+  try {
+    new TeamsService().verifyAllChains();
+  } catch (error) {
+    console.error(
+      error instanceof Error ? error.message : "Chain verification failed",
+    );
+    closeDatabase();
+    process.exit(1);
+  }
 
   const announcer = new Announcer();
   announcer.start();

@@ -1,33 +1,12 @@
 import dotenv from "dotenv";
+import { join } from "path";
 import yargs from "yargs";
 import { hideBin } from "yargs/helpers";
-import { join } from "path";
 import { Chain } from "../chain/chain";
+import { closeDatabase, initializeDatabase } from "../database";
 import { Difficulty } from "../difficulty/difficulty";
-import { DatabaseService } from "../database/database.service";
 import { EnvController } from "../env";
-
-function loadTeamChain(database: DatabaseService, team: string): Chain {
-  return database
-    .prepare(
-      `SELECT *
-      FROM blocks
-      WHERE team = :team
-      ORDER BY "index" ASC`,
-    )
-    .all({ team })
-    .map((row) => ({
-      hash: row.hash,
-      previousHash: row.previousHash,
-      index: row.index,
-      player: row.player,
-      team: row.team,
-      identity: row.identity,
-      timestamp: row.timestamp,
-      nonce: row.nonce,
-      data: typeof row.data === "string" ? JSON.parse(row.data) : undefined,
-    })) as Chain;
-}
+import { TeamsService } from "../teams/teams.service";
 
 const run = async () => {
   dotenv.config();
@@ -48,27 +27,23 @@ const run = async () => {
   const team = argv.team;
   const databasePath = EnvController.env.DATABASE_PATH;
   const migrationsPath = join(process.cwd(), "src", "database", "migrations");
-  const database = new DatabaseService(databasePath);
+  const database = initializeDatabase(databasePath);
   database.createMigrationsTable();
   await database.runMigrations(migrationsPath);
 
+  const teamsService = new TeamsService();
   let chain: Chain;
   try {
-    chain = loadTeamChain(database, team);
-    const verificationError = Chain.verifyChain(chain);
-    if (verificationError) {
-      throw new Error(
-        `Chain verification failed for ${team}: ${verificationError}`,
-      );
-    }
+    chain = teamsService.loadChain(team);
+    Chain.verifyChain(chain);
   } catch (error) {
     console.error(
       `Error loading chain file: ${error instanceof Error ? error.message : String(error)}`,
     );
-    database.close();
+    closeDatabase();
     process.exit(1);
   }
-  database.close();
+  closeDatabase();
 
   const verificationError = Chain.verifyChain(chain);
   if (verificationError) {
