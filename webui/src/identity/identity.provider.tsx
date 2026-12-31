@@ -13,6 +13,14 @@ const createIdentity = async (): Promise<IdentityAPIResponse> => {
   return { identityToken };
 };
 
+const createIdentityOrReset = (startedRef: {
+  current: boolean;
+}): Promise<IdentityAPIResponse> =>
+  createIdentity().catch((error) => {
+    startedRef.current = false;
+    throw error;
+  });
+
 const resolveStoredIdentity = (): Promise<IdentityAPIResponse> | undefined => {
   const stored = identityStorage.get();
   if (stored.identity && stored.player && stored.team) {
@@ -67,7 +75,7 @@ export const IdentityProvider = ({
       return;
     }
 
-    setIdentityPromise(createIdentity());
+    setIdentityPromise(createIdentityOrReset(identityRequestStartedRef));
   }, [state.player, state.team]);
 
   const {
@@ -82,7 +90,7 @@ export const IdentityProvider = ({
     }
 
     identityRequestStartedRef.current = true;
-    setIdentityPromise(createIdentity());
+    setIdentityPromise(createIdentityOrReset(identityRequestStartedRef));
   }, [isGeneratingIdentity, state.player, state.team]);
 
   const value = useMemo(
