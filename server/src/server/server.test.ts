@@ -4,7 +4,7 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test, { after, before, beforeEach, describe } from "node:test";
-import { Block } from "../block/block";
+import { BlockController } from "../block/block.controller";
 import { broadcast } from "../broadcast/instance";
 import {
   closeDatabase,
@@ -37,7 +37,7 @@ function insertBlock(args: {
     )
     .run({
       hash: args.hash,
-      previousHash: args.previousHash ?? Block.GENESIS_PREVIOUS_HASH,
+      previousHash: args.previousHash ?? BlockController.GENESIS_PREVIOUS_HASH,
       index: args.index,
       player: args.player,
       team: args.team,
@@ -70,14 +70,14 @@ function mineGenesis(team: string, player: string) {
     identityToken: IDENTITY_TOKEN,
     secret: EnvController.env.IDENTITY_SECRET,
   });
-  let genesis = Block.createGenesisBlock({
+  let genesis = BlockController.createGenesisBlock({
     player,
     team,
     identity: derivedIdentity,
   });
   // Request schema requires nonce >= 1.
   while (genesis.nonce < 1) {
-    genesis = Block.createGenesisBlock({
+    genesis = BlockController.createGenesisBlock({
       player,
       team,
       identity: derivedIdentity,
@@ -293,7 +293,7 @@ describe("Server", () => {
           hash: `aaa0000000000000000000000000000${index}`,
           previousHash:
             index === 0
-              ? Block.GENESIS_PREVIOUS_HASH
+              ? BlockController.GENESIS_PREVIOUS_HASH
               : `aaa0000000000000000000000000000${index - 1}`,
           index,
           player: "AAA",

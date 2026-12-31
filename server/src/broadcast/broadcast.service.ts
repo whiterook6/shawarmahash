@@ -16,7 +16,7 @@ export const TO_PLAYER = (player: string) => (subscriber: Subscriber) =>
 export const TO_IDENTITY = (identity: string) => (subscriber: Subscriber) =>
   subscriber.identity === identity;
 
-export class Broadcast {
+export class BroadcastService {
   private subscribers: Set<Subscriber> = new Set<Subscriber>();
 
   getActivePlayers(): Identity[] {

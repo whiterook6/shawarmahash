@@ -1,4 +1,4 @@
-import { Block } from "../block/block";
+import { Block } from "../block/block.controller";
 import { Chain } from "../chain/chain";
 
 export const Difficulty = {

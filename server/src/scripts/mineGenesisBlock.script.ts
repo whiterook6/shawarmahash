@@ -1,7 +1,7 @@
 import yargs from "yargs";
 import { hideBin } from "yargs/helpers";
 import dotenv from "dotenv";
-import { Block } from "../block/block";
+import { BlockController } from "../block/block.controller";
 import { IdentityService } from "../identity/identity.service";
 
 const run = async () => {
@@ -49,7 +49,7 @@ const run = async () => {
     `Generating genesis block for player "${player}"${team ? ` (team: ${team})` : ""}...`,
   );
 
-  const genesisBlock = Block.createGenesisBlock({
+  const genesisBlock = BlockController.createGenesisBlock({
     player,
     team,
     identity: derivedIdentity,

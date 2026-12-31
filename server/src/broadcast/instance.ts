@@ -1,3 +1,3 @@
-import { Broadcast } from "./broadcast";
+import { BroadcastService } from "./broadcast.service";
 
-export const broadcast = new Broadcast();
+export const broadcast = new BroadcastService();

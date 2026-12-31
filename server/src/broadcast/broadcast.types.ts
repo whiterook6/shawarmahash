@@ -1,4 +1,4 @@
-import type { Block } from "../block/block";
+import type { Block } from "../block/block.controller";
 import type { IdentityScore, PlayerScore, TeamScore } from "../score/score";
 
 /** SSE message: connection established */

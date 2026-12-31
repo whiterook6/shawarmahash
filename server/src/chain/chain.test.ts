@@ -1,5 +1,5 @@
 import { describe, it } from "node:test";
-import { Block } from "../block/block";
+import { Block } from "../block/block.controller";
 import { Chain } from "./chain";
 import expect from "expect";
 import { Difficulty } from "../difficulty/difficulty";

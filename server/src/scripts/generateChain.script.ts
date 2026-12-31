@@ -3,7 +3,7 @@ import { hideBin } from "yargs/helpers";
 import { writeFile, mkdir } from "fs/promises";
 import { join } from "path";
 import dotenv from "dotenv";
-import { Block } from "../block/block";
+import { BlockController } from "../block/block.controller";
 import { Chain } from "../chain/chain";
 import { Miner } from "../miner/miner";
 import { IdentityService } from "../identity/identity.service";
@@ -67,7 +67,7 @@ const run = async () => {
   );
 
   // Create genesis block
-  const genesisBlock = Block.createGenesisBlock({
+  const genesisBlock = BlockController.createGenesisBlock({
     player,
     team,
     identity: derivedIdentity,

@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, it } from "node:test";
 import { join } from "node:path";
 import expect from "expect";
-import { Block } from "../block/block";
+import { BlockController } from "../block/block.controller";
 import {
   closeDatabase,
   getDatabaseService,
@@ -38,7 +38,7 @@ describe("TeamsService", () => {
     expect(new TeamsService().getTeamMiningInfo("TST")).toEqual({
       team: "TST",
       index: -1,
-      previousHash: Block.GENESIS_PREVIOUS_HASH,
+      previousHash: BlockController.GENESIS_PREVIOUS_HASH,
       previousTimestamp: 0,
       difficulty: expect.any(String),
     });
@@ -53,7 +53,7 @@ describe("TeamsService", () => {
       identityToken: IDENTITY_TOKEN,
       secret: EnvController.env.IDENTITY_SECRET,
     });
-    const genesis = Block.createGenesisBlock({
+    const genesis = BlockController.createGenesisBlock({
       player: "AAA",
       team: "TST",
       identity: derivedIdentity,
@@ -102,7 +102,7 @@ describe("TeamsService", () => {
       identityToken: IDENTITY_TOKEN,
       secret: EnvController.env.IDENTITY_SECRET,
     });
-    const genesis = Block.createGenesisBlock({
+    const genesis = BlockController.createGenesisBlock({
       player: "AAA",
       team: "TST",
       identity: derivedIdentity,
