@@ -40,8 +40,9 @@ export const PlayersSchemas = {
           properties: {
             identity: IdentitySchemaRefs.identity,
             score: { type: "number" },
+            you: { type: "boolean" },
           },
-          required: ["identity", "score"],
+          required: ["identity", "score", "you"],
           additionalProperties: false,
         },
       },
