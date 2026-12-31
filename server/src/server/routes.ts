@@ -7,10 +7,13 @@ import { PlayersController, PlayersSchemas } from "../players";
 import { TeamsController, TeamsSchemas } from "../teams";
 
 export const loadRoutes = (fastify: FastifyInstance) => {
+  const startTime = new Date();
   fastify.get(
     "/api/health",
     HealthSchemas.getHealth,
-    HealthController.getHealth,
+    async (request, reply) => {
+      return HealthController.getHealth(request, reply, startTime);
+    },
   );
   fastify.post(
     "/api/identity",
