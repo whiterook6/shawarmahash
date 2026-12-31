@@ -1,84 +1,86 @@
-import { describe, it } from "node:test";
+import { describe, it, afterEach } from "node:test";
 import { join } from "node:path";
 import expect from "expect";
-import { Chat } from "./chat";
-import { DatabaseController } from "../database/database.controller";
+import { ChatService } from "./chat.service";
+import {
+  closeDatabase,
+  getDatabaseService,
+  initializeDatabase,
+} from "../database";
 import { BlockFaker } from "../block/block.faker";
 
-async function createTestDatabase(): Promise<DatabaseController> {
-  const database = new DatabaseController(":memory:");
+async function createTestDatabase(): Promise<void> {
+  const database = initializeDatabase(":memory:");
   database.createMigrationsTable();
   await database.runMigrations(
     join(process.cwd(), "src", "database", "migrations"),
   );
-  return database;
 }
 
-function insertTestMessage(
-  database: DatabaseController,
-  params: {
-    id: string;
-    from_identity: string;
-    from_player: string;
-    from_team: string;
-    to_team: string | null;
-    to_player: string | null;
-    message: string;
-    created_at: number;
-  },
-): void {
+function insertTestMessage(params: {
+  id: string;
+  fromIdentity: string;
+  fromPlayer: string;
+  fromTeam: string;
+  toTeam: string | null;
+  toPlayer: string | null;
+  message: string;
+  createdAt: number;
+}): void {
+  const database = getDatabaseService();
   database
     .prepare(
       `INSERT OR IGNORE INTO players (identity, player, team) VALUES (?, ?, ?)`,
     )
-    .run(params.from_identity, params.from_player, params.from_team);
+    .run(params.fromIdentity, params.fromPlayer, params.fromTeam);
 
   database
     .prepare(
-      `INSERT INTO messages (id, reply_to, from_identity, from_player, from_team, to_team, to_player, message, created_at)
+      `INSERT INTO messages (id, replyTo, fromIdentity, fromPlayer, fromTeam, toTeam, toPlayer, message, createdAt)
        VALUES (?, NULL, ?, ?, ?, ?, ?, ?, ?)`,
     )
     .run(
       params.id,
-      params.from_identity,
-      params.from_player,
-      params.from_team,
-      params.to_team,
-      params.to_player,
+      params.fromIdentity,
+      params.fromPlayer,
+      params.fromTeam,
+      params.toTeam,
+      params.toPlayer,
       params.message,
-      params.created_at,
+      params.createdAt,
     );
 }
 
-describe("Chat", () => {
+describe("ChatService", () => {
+  afterEach(() => {
+    closeDatabase();
+  });
+
   describe("getTeamChatMessages", () => {
     it("returns only team chat messages for the given team", async () => {
-      const database = await createTestDatabase();
-      insertTestMessage(database, {
+      await createTestDatabase();
+      insertTestMessage({
         id: "a".repeat(32),
-        from_identity: "b989bcb4a39c769d",
-        from_player: "ABC",
-        from_team: "ABC",
-        to_team: "ABC",
-        to_player: null,
+        fromIdentity: "b989bcb4a39c769d",
+        fromPlayer: "ABC",
+        fromTeam: "ABC",
+        toTeam: "ABC",
+        toPlayer: null,
         message: "#ABC Hello, team!",
-        created_at: 124,
+        createdAt: 124,
       });
-      insertTestMessage(database, {
+      insertTestMessage({
         id: "b".repeat(32),
-        from_identity: "b989bcb4a39c769e",
-        from_player: "DEF",
-        from_team: "ABC",
-        to_team: null,
-        to_player: null,
+        fromIdentity: "b989bcb4a39c769e",
+        fromPlayer: "DEF",
+        fromTeam: "ABC",
+        toTeam: null,
+        toPlayer: null,
         message: "Hello, world!",
-        created_at: 120,
+        createdAt: 120,
       });
 
-      const chat = new Chat();
-      chat.setDatabase(database);
-
-      const messages = chat.getTeamChatMessages("ABC");
+      const messages = new ChatService().getTeamChatMessages("ABC");
 
       expect(messages).toHaveLength(1);
       expect(messages[0].message).toBe("#ABC Hello, team!");
@@ -86,101 +88,74 @@ describe("Chat", () => {
         team: "ABC",
         message: "#ABC Hello, team!",
       });
-
-      database.close();
-    });
-
-    it("returns empty array when database is not set", () => {
-      const chat = new Chat();
-      expect(chat.getTeamChatMessages("TST")).toEqual([]);
     });
   });
 
   describe("getPlayerChatMessages", () => {
     it("returns only player chat messages for the given player", async () => {
-      const database = await createTestDatabase();
-      insertTestMessage(database, {
+      await createTestDatabase();
+      insertTestMessage({
         id: "c".repeat(32),
-        from_identity: "b989bcb4a39c769d",
-        from_player: "TST",
-        from_team: "TST",
-        to_team: null,
-        to_player: "TST",
+        fromIdentity: "b989bcb4a39c769d",
+        fromPlayer: "TST",
+        fromTeam: "TST",
+        toTeam: null,
+        toPlayer: "TST",
         message: "@TST Hello, player!",
-        created_at: 124,
+        createdAt: 124,
       });
-      insertTestMessage(database, {
+      insertTestMessage({
         id: "d".repeat(32),
-        from_identity: "b989bcb4a39c769e",
-        from_player: "TST",
-        from_team: "TST",
-        to_team: null,
-        to_player: null,
+        fromIdentity: "b989bcb4a39c769e",
+        fromPlayer: "TST",
+        fromTeam: "TST",
+        toTeam: null,
+        toPlayer: null,
         message: "Public message",
-        created_at: 120,
+        createdAt: 120,
       });
 
-      const chat = new Chat();
-      chat.setDatabase(database);
-
-      const messages = chat.getPlayerChatMessages("TST");
+      const messages = new ChatService().getPlayerChatMessages("TST");
 
       expect(messages).toHaveLength(1);
       expect(messages[0].message).toBe("@TST Hello, player!");
-
-      database.close();
-    });
-
-    it("returns empty array when database is not set", () => {
-      const chat = new Chat();
-      expect(chat.getPlayerChatMessages("TST")).toEqual([]);
     });
   });
 
   describe("getPublicChatMessages", () => {
     it("returns only public chat messages (no team or player prefix)", async () => {
-      const database = await createTestDatabase();
-      insertTestMessage(database, {
+      await createTestDatabase();
+      insertTestMessage({
         id: "e".repeat(32),
-        from_identity: "b989bcb4a39c769d",
-        from_player: "TST",
-        from_team: "TST",
-        to_team: null,
-        to_player: null,
+        fromIdentity: "b989bcb4a39c769d",
+        fromPlayer: "TST",
+        fromTeam: "TST",
+        toTeam: null,
+        toPlayer: null,
         message: "Hello, everyone!",
-        created_at: 120,
+        createdAt: 120,
       });
-      insertTestMessage(database, {
+      insertTestMessage({
         id: "f".repeat(32),
-        from_identity: "b989bcb4a39c769e",
-        from_player: "TST",
-        from_team: "TST",
-        to_team: "TST",
-        to_player: null,
+        fromIdentity: "b989bcb4a39c769e",
+        fromPlayer: "TST",
+        fromTeam: "TST",
+        toTeam: "TST",
+        toPlayer: null,
         message: "#TST Team only",
-        created_at: 124,
+        createdAt: 124,
       });
 
-      const chat = new Chat();
-      chat.setDatabase(database);
-
-      const messages = chat.getPublicChatMessages();
+      const messages = new ChatService().getPublicChatMessages();
 
       expect(messages).toHaveLength(1);
       expect(messages[0].message).toBe("Hello, everyone!");
-
-      database.close();
-    });
-
-    it("returns empty array when database is not set", () => {
-      const chat = new Chat();
-      expect(chat.getPublicChatMessages()).toEqual([]);
     });
   });
 
   describe("handleChatMessage", () => {
-    it("inserts message into database when database is set", async () => {
-      const database = await createTestDatabase();
+    it("inserts message into database", async () => {
+      await createTestDatabase();
       const block = BlockFaker.one({
         hash: "1".repeat(32),
         player: "ABC",
@@ -193,12 +168,9 @@ describe("Chat", () => {
         },
       });
 
-      const chat = new Chat();
-      chat.setDatabase(database);
+      new ChatService().handleChatMessage("Hello, world!", block);
 
-      chat.handleChatMessage("Hello, world!", block);
-
-      const messages = chat.getPublicChatMessages();
+      const messages = new ChatService().getPublicChatMessages();
       expect(messages).toHaveLength(1);
       expect(messages[0]).toMatchObject({
         hashCode: "1".repeat(32),
@@ -207,8 +179,6 @@ describe("Chat", () => {
         identity: "b989bcb4a39c769d",
         message: "Hello, world!",
       });
-
-      database.close();
     });
   });
 });

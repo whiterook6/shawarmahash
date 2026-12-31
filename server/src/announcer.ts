@@ -1,31 +1,18 @@
-import { Broadcast } from "./broadcast/broadcast";
+import { broadcast } from "./broadcast/instance";
 import {
   ActivePlayersMessage,
   ScoresUpdateMessage,
 } from "./broadcast/broadcast.types";
-import { Game } from "./game/game";
 import { Identity } from "./identity/identity";
+import { PlayersService } from "./players/players.service";
 import { IdentityScore, TeamScore } from "./score/score";
+import { TeamsService } from "./teams/teams.service";
 
 export class Announcer {
   private interval: NodeJS.Timeout | undefined = undefined;
-  private broadcast: Broadcast | undefined = undefined;
-  private game: Game | undefined = undefined;
-
-  setBroadcast(broadcast: Broadcast): void {
-    this.broadcast = broadcast;
-  }
-
-  setGame(game: Game): void {
-    this.game = game;
-  }
 
   start(): void {
-    if (this.broadcast && this.game) {
-      this.interval = setInterval(this.onInterval.bind(this), 1000);
-    } else {
-      throw new Error("Broadcast and game are required");
-    }
+    this.interval = setInterval(this.onInterval.bind(this), 1000);
   }
 
   stop(): void {
@@ -33,21 +20,21 @@ export class Announcer {
   }
 
   onInterval(): void {
-    if (!this.broadcast || !this.game) {
-      return;
-    } else if (this.broadcast.getSubscriberCount() === 0) {
+    if (broadcast.getSubscriberCount() === 0) {
       return;
     }
 
-    const activeTeamNames = this.game.getTeamNames();
-    const activeTeamScores: TeamScore[] = this.broadcast
+    const teamsService = new TeamsService();
+    const playersService = new PlayersService();
+    const activeTeamNames = teamsService.getTeamNames();
+    const activeTeamScores: TeamScore[] = broadcast
       .getActiveTeams()
       .map((team: string) => {
         if (activeTeamNames.includes(team)) {
-          const teamScore = this.game!.getTeamScore(team);
+          const teamScore = teamsService.getTeamScore(team);
           return {
             team,
-            score: teamScore,
+            score: teamScore.score,
           };
         } else {
           return {
@@ -56,19 +43,19 @@ export class Announcer {
           };
         }
       });
-    const activePlayerScoresWithTeam: IdentityScore[] = this.broadcast
+    const activePlayerScoresWithTeam: IdentityScore[] = broadcast
       .getActivePlayers()
       .map((player: Identity) => {
-        const playerScore = this.game!.getPlayerScore(player.identity);
+        const playerScore = playersService.getPlayerScore(player.identity);
         return {
           player: player.player,
           identity: player.identity,
           team: player.team,
-          score: playerScore,
+          score: playerScore.score,
         };
       });
-    const topPlayers = this.game.getTopPlayers();
-    const topTeams = this.game.getTopTeams();
+    const topPlayers = playersService.getTopPlayers();
+    const topTeams = teamsService.getTopTeams();
 
     const scoresMessage: ScoresUpdateMessage = {
       type: "scoresUpdate",
@@ -83,12 +70,12 @@ export class Announcer {
         topTeams,
       },
     };
-    this.broadcast.cast(scoresMessage);
+    broadcast.cast(scoresMessage);
 
     const activePlayersMessage: ActivePlayersMessage = {
       type: "activePlayers",
       payload: activePlayerScoresWithTeam,
     };
-    this.broadcast.cast(activePlayersMessage);
+    broadcast.cast(activePlayersMessage);
   }
 }

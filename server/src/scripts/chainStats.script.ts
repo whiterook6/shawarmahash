@@ -2,11 +2,32 @@ import dotenv from "dotenv";
 import yargs from "yargs";
 import { hideBin } from "yargs/helpers";
 import { join } from "path";
-import { Data } from "../data/data";
 import { Chain } from "../chain/chain";
 import { Difficulty } from "../difficulty/difficulty";
-import { DatabaseController } from "../database/database.controller";
+import { DatabaseService } from "../database/database.service";
 import { EnvController } from "../env";
+
+function loadTeamChain(database: DatabaseService, team: string): Chain {
+  return database
+    .prepare(
+      `SELECT *
+      FROM blocks
+      WHERE team = :team
+      ORDER BY "index" ASC`,
+    )
+    .all({ team })
+    .map((row) => ({
+      hash: row.hash,
+      previousHash: row.previousHash,
+      index: row.index,
+      player: row.player,
+      team: row.team,
+      identity: row.identity,
+      timestamp: row.timestamp,
+      nonce: row.nonce,
+      data: typeof row.data === "string" ? JSON.parse(row.data) : undefined,
+    })) as Chain;
+}
 
 const run = async () => {
   dotenv.config();
@@ -27,31 +48,34 @@ const run = async () => {
   const team = argv.team;
   const databasePath = EnvController.env.DATABASE_PATH;
   const migrationsPath = join(process.cwd(), "src", "database", "migrations");
-  const database = new DatabaseController(databasePath);
+  const database = new DatabaseService(databasePath);
   database.createMigrationsTable();
   await database.runMigrations(migrationsPath);
-  const data = new Data(database);
 
-  // Load chain from file
   let chain: Chain;
   try {
-    chain = data.loadChain(team);
+    chain = loadTeamChain(database, team);
+    const verificationError = Chain.verifyChain(chain);
+    if (verificationError) {
+      throw new Error(
+        `Chain verification failed for ${team}: ${verificationError}`,
+      );
+    }
   } catch (error) {
     console.error(
       `Error loading chain file: ${error instanceof Error ? error.message : String(error)}`,
     );
+    database.close();
     process.exit(1);
   }
   database.close();
 
-  // Verify chain
   const verificationError = Chain.verifyChain(chain);
   if (verificationError) {
     console.error(`Error: Chain verification failed: ${verificationError}`);
     process.exit(1);
   }
 
-  // Calculate statistics
   const chainLength = chain.length;
   const currentDifficultyTarget =
     Difficulty.getDifficultyTargetFromChain(chain);
@@ -60,17 +84,14 @@ const run = async () => {
   );
   const averageDifficulty = Difficulty.getAverageDifficulty(chain);
 
-  // Calculate total mining time (timestamps are in seconds)
   let totalMiningTimeSeconds = 0;
   if (chain.length > 1) {
     totalMiningTimeSeconds =
       chain[chain.length - 1].timestamp - chain[0].timestamp;
   }
 
-  // Calculate average mining interval (returns seconds)
   const averageMiningIntervalSeconds = Chain.getAverageMiningInterval(chain);
 
-  // Display statistics
   console.log(`Chain Statistics for "${team}":`);
   console.log(`  Chain Length: ${chainLength} blocks`);
   console.log(`  Current Difficulty: ${currentDifficulty.toFixed(2)}`);
@@ -83,7 +104,6 @@ const run = async () => {
     `  Average Mining Interval: ${averageMiningIntervalSeconds.toFixed(2)} seconds per block`,
   );
 
-  // Additional info
   if (chain.length > 0) {
     const genesisBlock = chain[0];
     const lastBlock = chain[chain.length - 1];

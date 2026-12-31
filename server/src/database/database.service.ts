@@ -2,7 +2,7 @@ import { readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { DatabaseSync, StatementSync } from "node:sqlite";
 
-export class DatabaseController {
+export class DatabaseService {
   private database: DatabaseSync;
 
   private SELECT_1: StatementSync;
@@ -117,4 +117,29 @@ export class DatabaseController {
   prepare(sql: string): StatementSync {
     return this.database.prepare(sql);
   }
+}
+
+let databaseService: DatabaseService | undefined;
+
+export function initializeDatabase(databasePath: string): DatabaseService {
+  if (databaseService) {
+    databaseService.close();
+  }
+  databaseService = new DatabaseService(databasePath);
+  return databaseService;
+}
+
+export function getDatabaseService(): DatabaseService {
+  if (!databaseService) {
+    throw new Error("Database has not been initialized");
+  }
+  return databaseService;
+}
+
+export function closeDatabase(): void {
+  if (!databaseService) {
+    return;
+  }
+  databaseService.close();
+  databaseService = undefined;
 }

@@ -1,14 +1,10 @@
-import { Game } from "./game/game";
 import { createServer } from "./server/server";
-import { Data } from "./data/data";
-import { Broadcast } from "./broadcast/broadcast";
+import { broadcast } from "./broadcast/instance";
 import { join } from "path";
 import { EnvController } from "./env";
 import { Announcer } from "./announcer";
-import { Chat } from "./chat/chat";
 import { startHealthcheckPing } from "./healthcheck";
-import { DatabaseController } from "./database/database.controller";
-import { setAppContext } from "./context";
+import { closeDatabase, initializeDatabase } from "./database";
 
 // Start server
 const start = async () => {
@@ -18,36 +14,12 @@ const start = async () => {
   const databasePath = EnvController.env.DATABASE_PATH;
   const migrationsPath = join(process.cwd(), "src", "database", "migrations");
 
-  const database = new DatabaseController(databasePath);
+  const database = initializeDatabase(databasePath);
   database.createMigrationsTable();
   await database.runMigrations(migrationsPath);
-  const data = new Data(database);
-  const chains = data.loadAllChains();
 
-  // start game and broadcast
-  const broadcast = new Broadcast();
-  const game = new Game();
   const announcer = new Announcer();
-  const chat = new Chat();
-
-  // dependency injection
-  game.setData(data);
-  game.setChains(chains);
-  game.setBroadcast(broadcast);
-  game.setChat(chat);
-  chat.setBroadcast(broadcast);
-  chat.setDatabase(database);
-  announcer.setBroadcast(broadcast);
-  announcer.setGame(game);
   announcer.start();
-
-  setAppContext({
-    game,
-    chat,
-    broadcast,
-    database,
-    startTime: new Date(),
-  });
 
   const fastify = await createServer();
   let stopHealthcheckPing: (() => void) | null = null;
@@ -67,8 +39,7 @@ const start = async () => {
     } catch (err) {
       fastify.log.error(err, "Failed to close Fastify");
     }
-    database.close();
-    // Add any other cleanup here (e.g., database connections, file handles, etc.)
+    closeDatabase();
   };
 
   // Set up a timeout to force exit if shutdown takes too long

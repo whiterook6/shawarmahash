@@ -1,6 +1,6 @@
 import { FastifyReply } from "fastify";
 import { BroadcastMessage } from "../broadcast/broadcast.types";
-import { getBroadcast } from "../context";
+import { broadcast } from "../broadcast/instance";
 import { EnvController } from "../env";
 import { IdentityService } from "../identity";
 
@@ -38,7 +38,7 @@ export class EventsService {
     }
 
     let isClosed = false;
-    const unsubscribe = getBroadcast().subscribe({
+    const unsubscribe = broadcast.subscribe({
       team,
       player,
       identity: derivedIdentity,
