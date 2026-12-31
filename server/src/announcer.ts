@@ -31,10 +31,9 @@ export class Announcer {
       .getActiveTeams()
       .map((team: string) => {
         if (activeTeamNames.includes(team)) {
-          const teamScore = teamsService.getTeamScore(team);
           return {
             team,
-            score: teamScore.score,
+            score: teamsService.getTeamScore(team),
           };
         } else {
           return {
@@ -45,15 +44,12 @@ export class Announcer {
       });
     const activePlayerScoresWithTeam: IdentityScore[] = broadcast
       .getActivePlayers()
-      .map((player: Identity) => {
-        const playerScore = playersService.getPlayerScore(player.identity);
-        return {
-          player: player.player,
-          identity: player.identity,
-          team: player.team,
-          score: playerScore.score,
-        };
-      });
+      .map((player: Identity) => ({
+        player: player.player,
+        identity: player.identity,
+        team: player.team,
+        score: playersService.getPlayerScore(player.identity),
+      }));
     const topPlayers = playersService.getTopPlayers();
     const topTeams = teamsService.getTopTeams();
 

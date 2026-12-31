@@ -18,8 +18,11 @@ export const TeamsController = {
     }>,
     reply: FastifyReply,
   ) => {
-    const teamScore = new TeamsService().getTeamScore(request.params.team);
-    return reply.status(200).send(teamScore);
+    const score = new TeamsService().getTeamScore(request.params.team);
+    return reply.status(200).send({
+      team: request.params.team,
+      score,
+    });
   },
 
   getTeamPlayers: async (
@@ -38,8 +41,10 @@ export const TeamsController = {
     }>,
     reply: FastifyReply,
   ) => {
-    const team = new TeamsService().getTeamMiningInfo(request.params.team);
-    return reply.status(200).send(team);
+    const miningInfo = new TeamsService().getTeamMiningInfo(
+      request.params.team,
+    );
+    return reply.status(200).send(miningInfo);
   },
 
   submitBlock: async (
@@ -67,6 +72,9 @@ export const TeamsController = {
       hash,
       data,
     });
-    return reply.status(200).send(chainState);
+    return reply.status(200).send({
+      team,
+      ...chainState,
+    });
   },
 };

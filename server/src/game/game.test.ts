@@ -66,7 +66,7 @@ describe("PlayersService scores", () => {
     }
 
     const playersService = new PlayersService();
-    expect(playersService.getPlayerScore("b989bcb4a39c769d").score).toBe(10);
-    expect(playersService.getPlayerScore("727f8fc5f18ce498").score).toBe(5);
+    expect(playersService.getPlayerScore("b989bcb4a39c769d")).toBe(10);
+    expect(playersService.getPlayerScore("727f8fc5f18ce498")).toBe(5);
   });
 });

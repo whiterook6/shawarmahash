@@ -1,4 +1,6 @@
 import { FastifyReply, FastifyRequest } from "fastify";
+import { EnvController } from "../env";
+import { IdentityService } from "../identity";
 import { PlayersService } from "./players.service";
 
 export const PlayersController = {
@@ -13,12 +15,20 @@ export const PlayersController = {
   },
 
   getMyScore: async (request: FastifyRequest, reply: FastifyReply) => {
-    const identity = request.cookies.identityToken;
-    if (!identity) {
+    const identityToken = request.cookies.identityToken;
+    if (!identityToken) {
       return reply.status(401).send({ error: "Unauthorized" });
     }
-    const score = new PlayersService().getMyScore(identity);
-    return reply.status(200).send(score);
+    const derivedIdentity = new IdentityService().generateDerivedIdentityToken({
+      identityToken,
+      secret: EnvController.env.IDENTITY_SECRET,
+    });
+    const score = new PlayersService().getPlayerScore(derivedIdentity);
+    return reply.status(200).send({
+      identity: identityToken,
+      score,
+      you: true,
+    });
   },
 
   getPlayerScore: async (
@@ -28,6 +38,9 @@ export const PlayersController = {
     reply: FastifyReply,
   ) => {
     const score = new PlayersService().getPlayerScore(request.params.identity);
-    return reply.status(200).send(score);
+    return reply.status(200).send({
+      identity: request.params.identity,
+      score,
+    });
   },
 };

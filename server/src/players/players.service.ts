@@ -1,6 +1,4 @@
 import { getDatabaseService } from "../database";
-import { EnvController } from "../env";
-import { IdentityService } from "../identity";
 import { PlayerScore } from "../score/score";
 
 type PlayerScoreRow = {
@@ -69,24 +67,7 @@ export class PlayersService {
     }));
   }
 
-  getMyScore(identityToken: string): {
-    identity: string;
-    score: number;
-    you: true;
-  } {
-    const derivedIdentity = new IdentityService().generateDerivedIdentityToken({
-      identityToken,
-      secret: EnvController.env.IDENTITY_SECRET,
-    });
-    const score = this.countIdentityBlocks(derivedIdentity);
-    return { identity: identityToken, score, you: true };
-  }
-
-  getPlayerScore(identity: string): { identity: string; score: number } {
-    return { identity, score: this.countIdentityBlocks(identity) };
-  }
-
-  private countIdentityBlocks(identity: string): number {
+  getPlayerScore(identity: string): number {
     const row = getDatabaseService()
       .prepare(
         `SELECT COUNT(*) as score
