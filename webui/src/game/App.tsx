@@ -1,6 +1,7 @@
 import { Check, X } from "lucide-react";
 import { useCallback, useContext, useEffect, useState } from "react";
 import { Api } from "../api/api";
+import type { PlayerWithScoreAPIResponse } from "../api/api.types";
 import { BroadcastContext } from "../broadcast/broadcast.context";
 import type {
   ActivePlayersMessage,
@@ -37,6 +38,9 @@ export const App = () => {
   const [leaderboard, setLeaderboard] = useState<
     ScoresUpdateMessage["payload"] | null
   >(null);
+  const [startupTopPlayers, setStartupTopPlayers] = useState<
+    PlayerWithScoreAPIResponse[]
+  >([]);
   const [activePlayers, setActivePlayers] = useState<
     ActivePlayersMessage["payload"] | null
   >(null);
@@ -55,6 +59,21 @@ export const App = () => {
   const teamLiveNow = byScoreDesc(
     activePlayers?.filter((onlinePlayer) => onlinePlayer.team === team) ?? [],
   );
+
+  useEffect(() => {
+    let cancelled = false;
+    void Api.getTopPlayers()
+      .then((players) => {
+        if (!cancelled) {
+          setStartupTopPlayers(players);
+        }
+      })
+      .catch(() => undefined);
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   useEffect(() => {
     if (!identity || !team || !player) {
@@ -137,7 +156,7 @@ export const App = () => {
     };
   }, [publicIdentity]);
 
-  const topPlayers = leaderboard?.topPlayers?.slice(0, 5) ?? [];
+  const topPlayers = (leaderboard?.topPlayers ?? startupTopPlayers).slice(0, 5);
   const allTimePodium = topPlayers.slice(0, 3);
   const allTimeRest = topPlayers.slice(3);
   const activePlayerScores = byScoreDesc(leaderboard?.activePlayerScores ?? []);
