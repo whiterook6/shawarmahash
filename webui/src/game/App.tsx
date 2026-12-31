@@ -116,29 +116,8 @@ export const App = () => {
   }, [identity, team, player, connectBroadcast, disconnectBroadcast]);
 
   useEffect(() => {
-    if (!identity) {
-      setMyScore(undefined);
-      return;
-    }
-
-    let cancelled = false;
-    void Api.getMyScore()
-      .then((result) => {
-        if (!cancelled) {
-          setMyScore(result.score);
-        }
-      })
-      .catch(() => {
-        // A restored local identity may not have a matching cookie yet.
-      });
-
-    return () => {
-      cancelled = true;
-    };
-  }, [identity]);
-
-  useEffect(() => {
     if (!publicIdentity) {
+      setMyScore(undefined);
       return;
     }
 
