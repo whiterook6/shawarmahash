@@ -97,6 +97,32 @@ describe("TeamsService", () => {
     expect(() => new TeamsService().verifyAllChains()).not.toThrow();
   });
 
+  it("keeps extra block metadata when loading chain state", async () => {
+    const derivedIdentity = new IdentityService().generateDerivedIdentityToken({
+      identityToken: IDENTITY_TOKEN,
+      secret: EnvController.env.IDENTITY_SECRET,
+    });
+    const genesis = BlockController.createGenesisBlock({
+      player: "AAA",
+      team: "TST",
+      identity: derivedIdentity,
+    });
+    const extraData = { type: "note", message: "keep this metadata" };
+
+    const teamsService = new TeamsService();
+    await teamsService.submitBlock({
+      team: "TST",
+      previousHash: genesis.previousHash,
+      player: genesis.player,
+      nonce: genesis.nonce,
+      identity: IDENTITY_TOKEN,
+      hash: genesis.hash,
+      data: extraData,
+    });
+
+    expect(teamsService.getChainState("TST").recent[0].data).toEqual(extraData);
+  });
+
   it("rejects startup when a stored chain is invalid", async () => {
     const derivedIdentity = new IdentityService().generateDerivedIdentityToken({
       identityToken: IDENTITY_TOKEN,

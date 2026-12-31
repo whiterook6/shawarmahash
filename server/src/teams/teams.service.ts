@@ -160,12 +160,9 @@ export class TeamsService {
       };
     }
 
-    const difficulty = Difficulty.getDifficultyTargetFromChain(chain);
     return {
-      recent: chain
-        .slice(-5)
-        .map((block) => BlockController.fromDatabase(block)),
-      difficulty,
+      recent: chain.slice(-5),
+      difficulty: Difficulty.getDifficultyTargetFromChain(chain),
     };
   }
 
