@@ -1,5 +1,6 @@
 import { Check, X } from "lucide-react";
 import { useCallback, useContext, useEffect, useState } from "react";
+import { Api } from "../api/api";
 import { BroadcastContext } from "../broadcast/broadcast.context";
 import type {
   ActivePlayersMessage,
@@ -40,6 +41,7 @@ export const App = () => {
     ActivePlayersMessage["payload"] | null
   >(null);
   const [publicIdentity, setPublicIdentity] = useState<string>();
+  const [myScore, setMyScore] = useState<number>();
 
   const broadcastContext = useContext(BroadcastContext);
   const {
@@ -94,6 +96,47 @@ export const App = () => {
     };
   }, [identity, team, player, connectBroadcast, disconnectBroadcast]);
 
+  useEffect(() => {
+    if (!identity) {
+      setMyScore(undefined);
+      return;
+    }
+
+    let cancelled = false;
+    void Api.getMyScore()
+      .then((result) => {
+        if (!cancelled) {
+          setMyScore(result.score);
+        }
+      })
+      .catch(() => {
+        // A restored local identity may not have a matching cookie yet.
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [identity]);
+
+  useEffect(() => {
+    if (!publicIdentity) {
+      return;
+    }
+
+    let cancelled = false;
+    void Api.getPlayerScore(publicIdentity)
+      .then((result) => {
+        if (!cancelled) {
+          setMyScore(result.score);
+        }
+      })
+      .catch(() => undefined);
+
+    return () => {
+      cancelled = true;
+    };
+  }, [publicIdentity]);
+
   const topPlayers = leaderboard?.topPlayers?.slice(0, 5) ?? [];
   const allTimePodium = topPlayers.slice(0, 3);
   const allTimeRest = topPlayers.slice(3);
@@ -106,6 +149,15 @@ export const App = () => {
   const currentTeamScore =
     leaderboard?.activeTeamScores.find((entry) => entry.team === team)?.score ??
     leaderboard?.topTeams.find((entry) => entry.team === team)?.score;
+  const currentPlayerScore =
+    (publicIdentity &&
+      (leaderboard?.activePlayerScores.find(
+        (entry) => entry.identity === publicIdentity,
+      )?.score ??
+        leaderboard?.topPlayers.find(
+          (entry) => entry.identity === publicIdentity,
+        )?.score)) ??
+    myScore;
 
   const NAME_REGEX = /^[A-Z]{3}$/;
   const sanitizeName = (value: string) =>
@@ -228,11 +280,14 @@ export const App = () => {
       </RightPanel>
       <BottomLeftPanel>
         <Panel>
-          <h2>You: {player}</h2>
+          <h2>
+            You{player ? `: ${player}` : ""}
+            {currentPlayerScore !== undefined ? ` · ${currentPlayerScore}` : ""}
+          </h2>
           <Row>
             <Input
               type="text"
-              placeholder={player}
+              placeholder={player ?? "AAA"}
               value={form.newPlayerName}
               onChange={onChangePlayerName}
               maxLength={3}
@@ -255,11 +310,11 @@ export const App = () => {
       </BottomCenterPanel>
       <BottomRightPanel>
         <Panel>
-          <h2>Your Team: {team}</h2>
+          <h2>Your Team{team ? `: ${team}` : ""}</h2>
           <Row>
             <Input
               type="text"
-              placeholder={team}
+              placeholder={team ?? "AAA"}
               value={form.newTeamName}
               onChange={onChangeTeamName}
               maxLength={3}

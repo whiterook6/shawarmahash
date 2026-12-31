@@ -1,8 +1,25 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { IdentityContext } from "./identity.context";
+import { identityStorage } from "./identityStorage";
 import { Api } from "../api/api";
 import { useApi } from "../api/useApi.hook";
 import type { IdentityAPIResponse } from "../api/api.types";
+
+const NAME_REGEX = /^[A-Z]{3}$/;
+
+const createIdentity = async (): Promise<IdentityAPIResponse> => {
+  const { identityToken } = await Api.postIdentity();
+  identityStorage.patch({ identity: identityToken });
+  return { identityToken };
+};
+
+const resolveStoredIdentity = (): Promise<IdentityAPIResponse> | undefined => {
+  const stored = identityStorage.get();
+  if (stored.identity && stored.player && stored.team) {
+    return Promise.resolve({ identityToken: stored.identity });
+  }
+  return undefined;
+};
 
 export const IdentityProvider = ({
   children,
@@ -11,14 +28,19 @@ export const IdentityProvider = ({
 }) => {
   const [identityPromise, setIdentityPromise] = useState<
     Promise<IdentityAPIResponse> | undefined
-  >();
-  const NAME_REGEX = /^[A-Z]{3}$/;
-  const [state, setState] = useState<{ team: string; player: string }>({
-    team: "TST",
-    player: "TIM",
+  >(resolveStoredIdentity);
+  const [state, setState] = useState<{ team?: string; player?: string }>(() => {
+    const stored = identityStorage.get();
+    return {
+      team: stored.team,
+      player: stored.player,
+    };
   });
+  const identityRequestStartedRef = useRef(Boolean(identityPromise));
+
   const setTeam = useCallback((team: string) => {
     if (!NAME_REGEX.test(team)) return;
+    identityStorage.patch({ team });
     setState((old) => ({
       ...old,
       team,
@@ -26,28 +48,27 @@ export const IdentityProvider = ({
   }, []);
   const setPlayer = useCallback((player: string) => {
     if (!NAME_REGEX.test(player)) return;
+    identityStorage.patch({ player });
     setState((old) => ({
       ...old,
       player,
     }));
   }, []);
-  useEffect(() => {
-    setIdentityPromise(async () => {
-      const localStorageIdentity = localStorage.getItem("identity");
-      if (localStorageIdentity !== null) {
-        return {
-          identityToken: localStorageIdentity,
-        } as IdentityAPIResponse;
-      }
 
-      const p = Api.postIdentity();
-      const { identityToken } = await p;
-      localStorage.setItem("identity", identityToken);
-      return {
-        identityToken,
-      } as IdentityAPIResponse;
-    });
-  }, []);
+  useEffect(() => {
+    if (!state.player || !state.team || identityRequestStartedRef.current) {
+      return;
+    }
+
+    identityRequestStartedRef.current = true;
+    const storedIdentity = identityStorage.get().identity;
+    if (storedIdentity) {
+      setIdentityPromise(Promise.resolve({ identityToken: storedIdentity }));
+      return;
+    }
+
+    setIdentityPromise(createIdentity());
+  }, [state.player, state.team]);
 
   const {
     result: identity,
@@ -56,12 +77,13 @@ export const IdentityProvider = ({
   } = useApi(identityPromise);
 
   const generateNewIdentity = useCallback(async () => {
-    if (isGeneratingIdentity) {
+    if (isGeneratingIdentity || !state.player || !state.team) {
       return;
     }
 
-    setIdentityPromise(Api.postIdentity());
-  }, [isGeneratingIdentity]);
+    identityRequestStartedRef.current = true;
+    setIdentityPromise(createIdentity());
+  }, [isGeneratingIdentity, state.player, state.team]);
 
   const value = useMemo(
     () => ({

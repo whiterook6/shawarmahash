@@ -52,6 +52,11 @@ const Button = styled.button`
     background 0.2s ease,
     box-shadow 0.2s ease;
 
+  &:disabled {
+    cursor: not-allowed;
+    opacity: 0.5;
+  }
+
   &.mining {
     background: #f29f6d;
     box-shadow:
@@ -218,7 +223,12 @@ export const Miner = () => {
     }
   };
 
+  const canMine = Boolean(identity && player && team);
+
   const start = () => {
+    if (!canMine) {
+      return;
+    }
     autoMineRef.current = true;
     void resync(true);
   };
@@ -256,11 +266,13 @@ export const Miner = () => {
   // When identity, player, or team changes, grab the current target and start mining
   useEffect(() => {
     if (!identity || !player || !team) {
+      autoMineRef.current = false;
+      stopMining();
       return;
     }
     autoMineRef.current = true;
     void resync(true);
-  }, [identity, player, team, resync]);
+  }, [identity, player, team, resync, stopMining]);
 
   let progressWidth = 0;
   if (isSubmitting) {
@@ -282,6 +294,7 @@ export const Miner = () => {
       <Button
         onClick={mining.isMining ? stop : start}
         className={mining.isMining ? "mining" : ""}
+        disabled={!canMine}
       >
         {mining.isMining ? <Pause /> : <Play />}
       </Button>
