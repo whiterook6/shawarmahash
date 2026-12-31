@@ -1,11 +1,11 @@
 CREATE TABLE messages (
   id text not null primary key,
-  reply_to text references messages(id) check(reply_to is null or reply_to != id),
-  from_identity text not null references players(identity),
-  from_player text not null check(length(from_player) = 3),
-  from_team text not null check(length(from_team) = 3),
-  to_team text null check(length(to_team) = 3 or to_team is null),
-  to_player text null check(length(to_player) = 3 or to_player is null),
+  replyTo text references messages(id) check(replyTo is null or replyTo != id),
+  fromIdentity text not null references players(identity),
+  fromPlayer text not null check(length(fromPlayer) = 3),
+  fromTeam text not null check(length(fromTeam) = 3),
+  toTeam text null check(length(toTeam) = 3 or toTeam is null),
+  toPlayer text null check(length(toPlayer) = 3 or toPlayer is null),
   message text not null check(length(message) > 0 and length(message) <= 1024),
-  created_at integer not null default (unixepoch())
+  createdAt integer not null default (unixepoch())
 )

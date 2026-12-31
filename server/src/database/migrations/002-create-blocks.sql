@@ -1,6 +1,6 @@
 CREATE TABLE blocks (
   hash TEXT NOT NULL PRIMARY KEY CHECK(length(hash) = 32),
-  previous_hash TEXT NOT NULL CHECK(length(previous_hash) = 32),
+  previousHash TEXT NOT NULL CHECK(length(previousHash) = 32),
   "index" INTEGER NOT NULL,
   player TEXT NOT NULL check(length(player) = 3),
   team TEXT NOT NULL check(length(team) = 3),

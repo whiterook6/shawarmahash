@@ -3,19 +3,90 @@ import { FastifyInstance } from "fastify";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import test, { after, before, describe } from "node:test";
-import { Broadcast } from "../broadcast/broadcast";
-import { Chat } from "../chat/chat";
-import { DatabaseController } from "../database/database.controller";
+import test, { after, before, beforeEach, describe } from "node:test";
+import { BlockController } from "../block/block.controller";
+import { broadcast } from "../broadcast/instance";
+import {
+  closeDatabase,
+  getDatabaseService,
+  initializeDatabase,
+} from "../database";
 import { EnvController } from "../env";
-import { Game } from "../game/game";
+import { IdentityService } from "../identity/identity.service";
 import { createServer } from "./server";
 
+const IDENTITY_TOKEN = "b989bcb4a39c769d";
+
+function insertBlock(args: {
+  hash: string;
+  previousHash?: string;
+  index: number;
+  player: string;
+  team: string;
+  identity: string;
+  timestamp?: number;
+  nonce?: number;
+}): void {
+  getDatabaseService()
+    .prepare(
+      `INSERT INTO blocks (
+        hash, previousHash, "index", player, team, identity, timestamp, nonce, data
+      ) VALUES (
+        :hash, :previousHash, :index, :player, :team, :identity, :timestamp, :nonce, :data
+      )`,
+    )
+    .run({
+      hash: args.hash,
+      previousHash: args.previousHash ?? BlockController.GENESIS_PREVIOUS_HASH,
+      index: args.index,
+      player: args.player,
+      team: args.team,
+      identity: args.identity,
+      timestamp: args.timestamp ?? 1000 + args.index,
+      nonce: args.nonce ?? 1,
+      data: "{}",
+    });
+}
+
+function insertScoreBlocks(args: {
+  count: number;
+  player: string;
+  team: string;
+  identity: string;
+}): void {
+  for (let index = 0; index < args.count; index++) {
+    insertBlock({
+      hash: `${args.player}${args.team}${index}`.padEnd(32, "0").slice(0, 32),
+      index,
+      player: args.player,
+      team: args.team,
+      identity: args.identity,
+    });
+  }
+}
+
+function mineGenesis(team: string, player: string) {
+  const derivedIdentity = new IdentityService().generateDerivedIdentityToken({
+    identityToken: IDENTITY_TOKEN,
+    secret: EnvController.env.IDENTITY_SECRET,
+  });
+  let genesis = BlockController.createGenesisBlock({
+    player,
+    team,
+    identity: derivedIdentity,
+  });
+  // Request schema requires nonce >= 1.
+  while (genesis.nonce < 1) {
+    genesis = BlockController.createGenesisBlock({
+      player,
+      team,
+      identity: derivedIdentity,
+    });
+  }
+  return genesis;
+}
+
 describe("Server", () => {
-  let game: Game;
-  let broadcast: Broadcast;
-  let database: DatabaseController;
-  let chat: Chat;
   let server: FastifyInstance;
   let directory: string;
 
@@ -30,79 +101,74 @@ describe("Server", () => {
       DATABASE_PATH: join(directory, "database.sqlite"),
     };
 
-    broadcast = new Broadcast();
-    database = new DatabaseController(EnvController.env.DATABASE_PATH);
+    const database = initializeDatabase(EnvController.env.DATABASE_PATH);
     database.createMigrationsTable();
     await database.runMigrations(
       join(process.cwd(), "src", "database", "migrations"),
     );
-
-    game = new Game();
-    game.setChains(new Map());
-    chat = new Chat();
-    chat.setBroadcast(broadcast);
-    chat.setDatabase(database);
-    server = await createServer(game, broadcast, database, chat);
+    server = await createServer();
     await server.ready();
   });
 
-  after(async () => {
-    await Promise.all([
-      server.close(),
-      database.close(),
-      rm(directory, { recursive: true }),
-    ]);
+  beforeEach(() => {
+    const database = getDatabaseService();
+    database.prepare("DELETE FROM messages").run();
+    database.prepare("DELETE FROM players").run();
+    database.prepare("DELETE FROM blocks").run();
+    broadcast.closeAll();
   });
 
-  test("It can get top players", async (context) => {
-    const expected = [
-      {
-        player: "AAA",
-        identity: "b989bcb4a39c769d",
-        score: 100,
-      },
-      {
-        player: "BBB",
-        identity: "b989bcb4a39c769e",
-        score: 50,
-      },
-      {
-        player: "CCC",
-        identity: "b989bcb4a39c769f",
-        score: 25,
-      },
-    ];
-    context.mock.method(game, "getTopPlayers", () => expected);
+  after(async () => {
+    await server.close();
+    closeDatabase();
+    await rm(directory, { recursive: true });
+  });
+
+  test("It can get top players", async () => {
+    insertScoreBlocks({
+      count: 3,
+      player: "AAA",
+      team: "AAA",
+      identity: "b989bcb4a39c769d",
+    });
+    insertScoreBlocks({
+      count: 2,
+      player: "BBB",
+      team: "BBB",
+      identity: "b989bcb4a39c769e",
+    });
+    insertScoreBlocks({
+      count: 1,
+      player: "CCC",
+      team: "CCC",
+      identity: "b989bcb4a39c769f",
+    });
 
     const response = await server.inject({
       method: "GET",
       url: "/api/players/top",
     });
     expect(response.statusCode).toBe(200);
-    expect(response.json()).toEqual(
-      expect.arrayContaining([
-        {
-          player: "AAA",
-          identity: "b989bcb4a39c769d",
-          score: 100,
-        },
-        {
-          player: "BBB",
-          identity: "b989bcb4a39c769e",
-          score: 50,
-        },
-        {
-          player: "CCC",
-          identity: "b989bcb4a39c769f",
-          score: 25,
-        },
-      ]),
-    );
+    expect(response.json()).toEqual([
+      {
+        player: "AAA",
+        identity: "b989bcb4a39c769d",
+        score: 3,
+      },
+      {
+        player: "BBB",
+        identity: "b989bcb4a39c769e",
+        score: 2,
+      },
+      {
+        player: "CCC",
+        identity: "b989bcb4a39c769f",
+        score: 1,
+      },
+    ]);
   });
 
-  test("It can get top players when there are none", async (context) => {
-    context.mock.method(game, "getTopPlayers", () => []);
-
+  test("It can get top players when there are none", async () => {
     const response = await server.inject({
       method: "GET",
       url: "/api/players/top",
@@ -111,17 +177,19 @@ describe("Server", () => {
     expect(response.json()).toEqual([]);
   });
 
-  test("It an get top teams", async (context) => {
-    context.mock.method(game, "getTopTeams", () => [
-      {
-        team: "AAA",
-        score: 100,
-      },
-      {
-        team: "BBB",
-        score: 50,
-      },
-    ]);
+  test("It an get top teams", async () => {
+    insertScoreBlocks({
+      count: 3,
+      player: "AAA",
+      team: "AAA",
+      identity: "b989bcb4a39c769d",
+    });
+    insertScoreBlocks({
+      count: 2,
+      player: "BBB",
+      team: "BBB",
+      identity: "b989bcb4a39c769e",
+    });
 
     const response = await server.inject({
       method: "GET",
@@ -131,18 +199,16 @@ describe("Server", () => {
     expect(response.json()).toEqual([
       {
         team: "AAA",
-        score: 100,
+        score: 3,
       },
       {
         team: "BBB",
-        score: 50,
+        score: 2,
       },
     ]);
   });
 
-  test("It can get top teams when there are none", async (context) => {
-    context.mock.method(game, "getTopTeams", () => []);
-
+  test("It can get top teams when there are none", async () => {
     const response = await server.inject({
       method: "GET",
       url: "/api/teams/top",
@@ -151,19 +217,46 @@ describe("Server", () => {
     expect(response.json()).toEqual([]);
   });
 
-  test("It can get players and their scores", async (context) => {
-    context.mock.method(game, "getAllPlayerScores", () => [
-      {
-        player: "AAA",
-        identity: "b989bcb4a39c769d",
-        score: 100,
-      },
-      {
-        player: "BBB",
-        identity: "b989bcb4a39c769e",
-        score: 50,
-      },
+  test("It can get team players as player objects", async () => {
+    insertBlock({
+      hash: "a".repeat(32),
+      index: 0,
+      player: "AAA",
+      team: "TST",
+      identity: "b989bcb4a39c769d",
+    });
+    insertBlock({
+      hash: "b".repeat(32),
+      index: 1,
+      player: "BBB",
+      team: "TST",
+      identity: "b989bcb4a39c769e",
+    });
+
+    const response = await server.inject({
+      method: "GET",
+      url: "/api/teams/TST/players",
+    });
+    expect(response.statusCode).toBe(200);
+    expect(response.json()).toEqual([
+      { player: "AAA", identity: "b989bcb4a39c769d" },
+      { player: "BBB", identity: "b989bcb4a39c769e" },
     ]);
+  });
+
+  test("It can get players and their scores", async () => {
+    insertScoreBlocks({
+      count: 2,
+      player: "AAA",
+      team: "AAA",
+      identity: "b989bcb4a39c769d",
+    });
+    insertScoreBlocks({
+      count: 1,
+      player: "BBB",
+      team: "BBB",
+      identity: "b989bcb4a39c769e",
+    });
 
     const response = await server.inject({
       method: "GET",
@@ -174,32 +267,17 @@ describe("Server", () => {
       {
         player: "AAA",
         identity: "b989bcb4a39c769d",
-        score: 100,
+        score: 2,
       },
       {
         player: "BBB",
         identity: "b989bcb4a39c769e",
-        score: 50,
+        score: 1,
       },
     ]);
   });
 
   describe("Chain head", () => {
-    const block = {
-      index: 7,
-      player: "AAA",
-      team: "TST",
-      identity: "b989bcb4a39c769d",
-      timestamp: 1234,
-      nonce: 1,
-      hash: "fffff000000000000000000000000001",
-      previousHash: "fffff000000000000000000000000000",
-    };
-    const chainState = {
-      recent: [block],
-      difficulty: "fffff000000000000000000000000000",
-    };
-
     test("GET /api/teams/:team has index -1 when there is no chain", async () => {
       const response = await server.inject({
         method: "GET",
@@ -209,8 +287,21 @@ describe("Server", () => {
       expect(response.json()).toMatchObject({ team: "TST", index: -1 });
     });
 
-    test("GET /api/teams/:team has the index of the last block", async (context) => {
-      context.mock.method(game, "getChainState", () => chainState);
+    test("GET /api/teams/:team has the index of the last block", async () => {
+      for (let index = 0; index <= 7; index++) {
+        insertBlock({
+          hash: `aaa0000000000000000000000000000${index}`,
+          previousHash:
+            index === 0
+              ? BlockController.GENESIS_PREVIOUS_HASH
+              : `aaa0000000000000000000000000000${index - 1}`,
+          index,
+          player: "AAA",
+          team: "TST",
+          identity: "b989bcb4a39c769d",
+          timestamp: 1234,
+        });
+      }
 
       const response = await server.inject({
         method: "GET",
@@ -220,28 +311,28 @@ describe("Server", () => {
       expect(response.json()).toMatchObject({
         team: "TST",
         index: 7,
-        previousHash: block.hash,
+        previousHash: "aaa00000000000000000000000000007",
       });
     });
 
-    test("POST /api/teams/:team/chain responds with the team", async (context) => {
-      context.mock.method(game, "submitBlock", async () => chainState);
+    test("POST /api/teams/:team/chain responds with the team", async () => {
+      const genesis = mineGenesis("TST", "AAA");
 
       const response = await server.inject({
         method: "POST",
         url: "/api/teams/TST/chain",
         payload: {
-          previousHash: block.previousHash,
-          player: "AAA",
-          identity: block.identity,
-          nonce: 1,
-          hash: block.hash,
+          previousHash: genesis.previousHash,
+          player: genesis.player,
+          identity: IDENTITY_TOKEN,
+          nonce: genesis.nonce,
+          hash: genesis.hash,
         },
       });
       expect(response.statusCode).toBe(200);
       expect(response.json()).toMatchObject({
         team: "TST",
-        recent: [{ index: 7 }],
+        recent: [{ index: 0, hash: genesis.hash }],
       });
     });
   });
@@ -262,21 +353,17 @@ describe("Server", () => {
   });
 
   describe("POST /api/teams/:team/chain - data field validation", () => {
-    test("Accepts valid object for data field", async (context) => {
-      context.mock.method(game, "submitBlock", async () => ({
-        recent: [],
-        difficulty: "ffff0000000000000000000000000000",
-      }));
-
+    test("Accepts valid object for data field", async () => {
+      const genesis = mineGenesis("TST", "AAA");
       const response = await server.inject({
         method: "POST",
         url: "/api/teams/TST/chain",
         payload: {
-          previousHash: "ffffffffffffffffffffffffffffffff",
-          player: "AAA",
-          identity: "b989bcb4a39c769d",
-          nonce: 1,
-          hash: "ffff0000000000000000000000000000",
+          previousHash: genesis.previousHash,
+          player: genesis.player,
+          identity: IDENTITY_TOKEN,
+          nonce: genesis.nonce,
+          hash: genesis.hash,
           data: { hello: "world", count: 42 },
         },
       });
@@ -360,21 +447,17 @@ describe("Server", () => {
       expect(body).toHaveProperty("validationErrors");
     });
 
-    test("Accepts empty object for data field", async (context) => {
-      context.mock.method(game, "submitBlock", async () => ({
-        recent: [],
-        difficulty: "ffff0000000000000000000000000000",
-      }));
-
+    test("Accepts empty object for data field", async () => {
+      const genesis = mineGenesis("TST", "AAA");
       const response = await server.inject({
         method: "POST",
         url: "/api/teams/TST/chain",
         payload: {
-          previousHash: "ffffffffffffffffffffffffffffffff",
-          player: "AAA",
-          identity: "b989bcb4a39c769d",
-          nonce: 1,
-          hash: "ffff0000000000000000000000000000",
+          previousHash: genesis.previousHash,
+          player: genesis.player,
+          identity: IDENTITY_TOKEN,
+          nonce: genesis.nonce,
+          hash: genesis.hash,
           data: {},
         },
       });
@@ -382,21 +465,17 @@ describe("Server", () => {
       expect(response.statusCode).toBe(200);
     });
 
-    test("Accepts request without data field", async (context) => {
-      context.mock.method(game, "submitBlock", async () => ({
-        recent: [],
-        difficulty: "ffff0000000000000000000000000000",
-      }));
-
+    test("Accepts request without data field", async () => {
+      const genesis = mineGenesis("TST", "AAA");
       const response = await server.inject({
         method: "POST",
         url: "/api/teams/TST/chain",
         payload: {
-          previousHash: "ffffffffffffffffffffffffffffffff",
-          player: "AAA",
-          identity: "b989bcb4a39c769d",
-          nonce: 1,
-          hash: "ffff0000000000000000000000000000",
+          previousHash: genesis.previousHash,
+          player: genesis.player,
+          identity: IDENTITY_TOKEN,
+          nonce: genesis.nonce,
+          hash: genesis.hash,
         },
       });
 

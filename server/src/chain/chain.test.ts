@@ -1,6 +1,6 @@
 import { describe, it } from "node:test";
-import { Block } from "../block/block";
-import { Chain } from "./chain";
+import { Block } from "../block/block.controller";
+import { ChainController } from "./chain.controller";
 import expect from "expect";
 import { Difficulty } from "../difficulty/difficulty";
 import { Miner } from "../miner/miner";
@@ -116,13 +116,14 @@ describe("Chain", () => {
       chain[0].timestamp = 1767315426;
       chain[99].timestamp = 1767315452;
 
-      const averageMiningInterval = Chain.getAverageMiningInterval(chain);
+      const averageMiningInterval =
+        ChainController.getAverageMiningInterval(chain);
       expect(averageMiningInterval).toBe(0.26);
     });
 
     it("It can get the interval for a single block", () => {
       const chain = [BlockFaker.one()];
-      const interval = Chain.getAverageMiningInterval(chain);
+      const interval = ChainController.getAverageMiningInterval(chain);
       expect(interval).toBe(0);
     });
 
@@ -130,7 +131,7 @@ describe("Chain", () => {
       const chain = BlockFaker.many(10);
       chain[0].timestamp = 1767315452;
       chain[9].timestamp = 767315426;
-      const interval = Chain.getAverageMiningInterval(chain);
+      const interval = ChainController.getAverageMiningInterval(chain);
       expect(interval).toBeGreaterThan(0);
       expect(interval).toBeLessThan(1);
     });
@@ -150,7 +151,8 @@ describe("Chain", () => {
 
     it("It returns a verification error if the genesis block has an incorrect index", () => {
       const genesisBlock = { ...validGenesisBlock, index: 1 };
-      const verificationError = Chain.verifyGenesisBlock(genesisBlock);
+      const verificationError =
+        ChainController.verifyGenesisBlock(genesisBlock);
       expect(verificationError).toBe("Genesis block must have index 0");
     });
 
@@ -159,7 +161,8 @@ describe("Chain", () => {
         ...validGenesisBlock,
         previousHash: "000006b6f3920d11d28c05f5f17ab79d",
       };
-      const verificationError = Chain.verifyGenesisBlock(genesisBlock);
+      const verificationError =
+        ChainController.verifyGenesisBlock(genesisBlock);
       expect(verificationError).toBe(
         "Genesis block must have correct previousHash",
       );
@@ -170,7 +173,8 @@ describe("Chain", () => {
         ...validGenesisBlock,
         hash: "fffffdbf53e2c47ca9d00e4603facdbe", // last e instead of d
       };
-      const verificationError = Chain.verifyGenesisBlock(genesisBlock);
+      const verificationError =
+        ChainController.verifyGenesisBlock(genesisBlock);
       expect(verificationError).toBe("Genesis block must have correct hash");
     });
 
@@ -194,7 +198,7 @@ describe("Chain", () => {
       };
 
       const chain = [easyGenesisBlock];
-      const verificationError = Chain.verifyChain(chain);
+      const verificationError = ChainController.verifyChain(chain);
       expect(verificationError).toBe(
         `Genesis block does not meet difficulty requirement: ${hash} does not start with ${Difficulty.DEFAULT_DIFFICULTY_HASH}`,
       );
@@ -203,38 +207,38 @@ describe("Chain", () => {
 
   describe("verifyChain", () => {
     it("A empty chain is invalid", () => {
-      const verificationError = Chain.verifyChain([]);
+      const verificationError = ChainController.verifyChain([]);
       expect(verificationError).toBe("Empty chain is invalid");
     });
 
     it("can verify a chain with just a genesis block", () => {
       const chain = [validChain[0]];
-      const result = Chain.verifyChain(chain);
+      const result = ChainController.verifyChain(chain);
       expect(result).toBeUndefined();
     });
 
     it("It can verify a chain with multiple blocks", () => {
       const chain = validChain;
-      const result = Chain.verifyChain(chain);
+      const result = ChainController.verifyChain(chain);
       expect(result).toBeUndefined();
     });
 
     it("It returns a verification error if the chain is empty", () => {
-      const verificationError = Chain.verifyChain([]);
+      const verificationError = ChainController.verifyChain([]);
       expect(verificationError).toBe("Empty chain is invalid");
     });
 
     it("It returns a verification error if one of the blocks has an incorrect index", () => {
       const chain = validChain.map((block) => ({ ...block }));
       chain[3].index = 5;
-      const verificationError = Chain.verifyChain(chain);
+      const verificationError = ChainController.verifyChain(chain);
       expect(verificationError).toBe("Block 3 has incorrect index: 5");
     });
 
     it("It returns a verification error if one of the blocks has an incorrect previous hash", () => {
       const chain = validChain.map((block) => ({ ...block }));
       chain[5].previousHash = "00000000000000000000000000000001";
-      const verificationError = Chain.verifyChain(chain);
+      const verificationError = ChainController.verifyChain(chain);
       expect(verificationError).toBe(
         `Block 5 has incorrect previous hash: 00000000000000000000000000000001 !== ${validChain[4].hash}`,
       );
@@ -243,7 +247,7 @@ describe("Chain", () => {
     it("It returns a verification error if one of the blocks has an incorrect hash", () => {
       const chain = validChain.map((block) => ({ ...block }));
       chain[5].hash = "00000000000000000000000000000001";
-      const verificationError = Chain.verifyChain(chain);
+      const verificationError = ChainController.verifyChain(chain);
       expect(verificationError).toBe(
         `Block 5 has incorrect hash: 00000000000000000000000000000001 !== ${validChain[5].hash}`,
       );
@@ -263,7 +267,7 @@ describe("Chain", () => {
 
       const chain = validChain.slice(0, 4).map((block) => ({ ...block }));
       chain.push(block);
-      const verificationError = Chain.verifyChain(chain);
+      const verificationError = ChainController.verifyChain(chain);
       expect(verificationError).toBe(
         `Block 4 does not meet difficulty requirement: ${block.hash} does not start with ${Difficulty.DEFAULT_DIFFICULTY_HASH}`,
       );
@@ -282,7 +286,7 @@ describe("Chain", () => {
         team: "TST",
       });
 
-      const newBlock = Chain.verifyIncomingBlock(
+      const newBlock = ChainController.verifyIncomingBlock(
         {
           previousHash: previousBlock.hash,
           player: "BOB",
@@ -320,7 +324,7 @@ describe("Chain", () => {
         team: "TST",
       });
 
-      const newBlock = Chain.verifyIncomingBlock(
+      const newBlock = ChainController.verifyIncomingBlock(
         {
           previousHash: previousBlock.hash,
           player: "BOB",
@@ -353,7 +357,10 @@ describe("Chain", () => {
       const chain = validChain.map((block) => ({ ...block }));
       chain[1].identity = "abcdef9bcb4a39c7";
       chain[6].identity = "abcdef9bcb4a39c7";
-      const playerBlocks = Chain.getPlayerBlocks(chain, "abcdef9bcb4a39c7");
+      const playerBlocks = ChainController.getPlayerBlocks(
+        chain,
+        "abcdef9bcb4a39c7",
+      );
       expect(playerBlocks).toEqual([
         expect.objectContaining({
           player: "TIM",
@@ -368,7 +375,10 @@ describe("Chain", () => {
 
     it("It returns an empty array if the player is not found", () => {
       const chain = validChain;
-      const playerBlocks = Chain.getPlayerBlocks(chain, "0000000000000000");
+      const playerBlocks = ChainController.getPlayerBlocks(
+        chain,
+        "0000000000000000",
+      );
       expect(playerBlocks).toEqual([]);
     });
   });

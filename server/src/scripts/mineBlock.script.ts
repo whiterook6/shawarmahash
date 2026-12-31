@@ -1,10 +1,10 @@
+import dotenv from "dotenv";
 import yargs from "yargs";
 import { hideBin } from "yargs/helpers";
-import dotenv from "dotenv";
-import { Block } from "../block/block";
+import { Block, BlockController } from "../block/block.controller";
 import { Difficulty } from "../difficulty/difficulty";
+import { IdentityService } from "../identity/identity.service";
 import { Timestamp } from "../timestamp/timestamp";
-import { IdentityController } from "../identity/identity.controller";
 
 const run = async () => {
   dotenv.config();
@@ -73,9 +73,10 @@ const run = async () => {
   const difficultyTarget = argv.difficultyTarget;
   const team = argv.team;
   const index = argv.index;
+  const identityService = new IdentityService();
   const identityToken =
-    argv.identity ?? IdentityController.generateIdentityToken();
-  const derivedIdentity = IdentityController.generateDerivedIdentityToken({
+    argv.identity ?? identityService.generateIdentityToken();
+  const derivedIdentity = identityService.generateDerivedIdentityToken({
     identityToken,
     secret: process.env.IDENTITY_SECRET,
   });
@@ -88,7 +89,7 @@ const run = async () => {
   let nonce = 0;
   let hash = "";
   while (true) {
-    hash = Block.calculateHash({
+    hash = BlockController.calculateHash({
       previousHash,
       previousTimestamp,
       player,

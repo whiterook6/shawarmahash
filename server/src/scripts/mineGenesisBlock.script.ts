@@ -1,8 +1,8 @@
 import yargs from "yargs";
 import { hideBin } from "yargs/helpers";
 import dotenv from "dotenv";
-import { Block } from "../block/block";
-import { IdentityController } from "../identity/identity.controller";
+import { BlockController } from "../block/block.controller";
+import { IdentityService } from "../identity/identity.service";
 
 const run = async () => {
   dotenv.config();
@@ -37,9 +37,10 @@ const run = async () => {
 
   const player = argv.player;
   const team = argv.team;
+  const identityService = new IdentityService();
   const identityToken =
-    argv.identity ?? IdentityController.generateIdentityToken();
-  const derivedIdentity = IdentityController.generateDerivedIdentityToken({
+    argv.identity ?? identityService.generateIdentityToken();
+  const derivedIdentity = identityService.generateDerivedIdentityToken({
     identityToken,
     secret: process.env.IDENTITY_SECRET,
   });
@@ -48,7 +49,7 @@ const run = async () => {
     `Generating genesis block for player "${player}"${team ? ` (team: ${team})` : ""}...`,
   );
 
-  const genesisBlock = Block.createGenesisBlock({
+  const genesisBlock = BlockController.createGenesisBlock({
     player,
     team,
     identity: derivedIdentity,

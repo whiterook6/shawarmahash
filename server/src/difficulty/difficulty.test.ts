@@ -1,7 +1,7 @@
 import { describe, it } from "node:test";
 import { Difficulty } from "./difficulty";
 import expect from "expect";
-import { Chain } from "../chain/chain";
+import { ChainController } from "../chain/chain.controller";
 
 describe("Difficulty", () => {
   describe("buildDifficultyTarget", () => {
@@ -1322,7 +1322,7 @@ describe("Difficulty", () => {
       const difficultySlice =
         Difficulty.getDifficultySliceFromChain(chainSubset);
       const averageMiningInterval =
-        Chain.getAverageMiningInterval(difficultySlice);
+        ChainController.getAverageMiningInterval(difficultySlice);
       expect(averageMiningInterval).toBeCloseTo(
         (1769151961 - 1769150864) / 100,
       );

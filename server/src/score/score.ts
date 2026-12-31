@@ -1,4 +1,4 @@
-import { Chain } from "../chain/chain";
+import { Chain, ChainController } from "../chain/chain.controller";
 
 export type IdentityScore = {
   player: string;
@@ -30,7 +30,7 @@ export const Score = {
    * A single chain may have multiple identities, so this filters the chain by identity then counts the number of blocks.
    */
   getPlayerScore: (chain: Chain, identity: string): number => {
-    return Chain.getPlayerBlocks(chain, identity).length;
+    return ChainController.getPlayerBlocks(chain, identity).length;
   },
 
   /**
@@ -57,7 +57,10 @@ export const Score = {
       return [];
     }
 
-    const playerScores = new Map<string, PlayerScore>();
+    const playerScores = new Map<
+      string,
+      PlayerScore & { lastTimestamp: number }
+    >();
     for (const block of chain) {
       const current = playerScores.get(block.identity);
       if (!current) {
@@ -65,16 +68,20 @@ export const Score = {
           player: block.player,
           identity: block.identity,
           score: 1,
+          lastTimestamp: block.timestamp,
         });
         continue;
       }
 
       current.score += 1;
-      current.player = block.player;
+      if (block.timestamp >= current.lastTimestamp) {
+        current.player = block.player;
+        current.lastTimestamp = block.timestamp;
+      }
     }
 
-    return Array.from(playerScores.values()).sort((a, b) =>
-      a.player.localeCompare(b.player),
-    );
+    return Array.from(playerScores.values())
+      .map(({ player, identity, score }) => ({ player, identity, score }))
+      .sort((a, b) => a.player.localeCompare(b.player));
   },
 };

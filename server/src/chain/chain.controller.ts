@@ -1,11 +1,12 @@
-import { Block } from "../block/block";
+import type { Block } from "../block/block.controller";
+import { BlockController } from "../block/block.controller";
 import { Difficulty } from "../difficulty/difficulty";
 import { ValidationError } from "../error/errors";
 import { Timestamp } from "../timestamp/timestamp";
 
 export type Chain = Block[];
 
-export const Chain = {
+export const ChainController = {
   getAverageMiningInterval: (chain: Chain): number => {
     const length = chain.length;
     if (length < 2) {
@@ -26,7 +27,7 @@ export const Chain = {
     }
 
     // Verify genesis block has the correct previousHash
-    if (genesisBlock.previousHash !== Block.GENESIS_PREVIOUS_HASH) {
+    if (genesisBlock.previousHash !== BlockController.GENESIS_PREVIOUS_HASH) {
       return "Genesis block must have correct previousHash";
     }
 
@@ -41,8 +42,8 @@ export const Chain = {
     }
 
     // verify the genesis block has the correct hash
-    const expectedGenesisHash = Block.calculateHash({
-      previousHash: Block.GENESIS_PREVIOUS_HASH,
+    const expectedGenesisHash = BlockController.calculateHash({
+      previousHash: BlockController.GENESIS_PREVIOUS_HASH,
       previousTimestamp: 0,
       player: genesisBlock.player,
       team: genesisBlock.team,
@@ -62,7 +63,7 @@ export const Chain = {
     // Verify genesis block (index 0)
     const genesisBlock = chain[0];
     const genesisBlockVerificationError =
-      Chain.verifyGenesisBlock(genesisBlock);
+      ChainController.verifyGenesisBlock(genesisBlock);
     if (genesisBlockVerificationError) {
       return genesisBlockVerificationError;
     }
@@ -83,7 +84,7 @@ export const Chain = {
       }
 
       // Calculate expected hash
-      const expectedHash = Block.calculateHash({
+      const expectedHash = BlockController.calculateHash({
         previousHash: previousBlock.hash,
         previousTimestamp: previousBlock.timestamp,
         player: currentBlock.player,
@@ -141,7 +142,7 @@ export const Chain = {
     }
 
     // verify the provided hash is correct
-    const newBlockhash = Block.calculateHash({
+    const newBlockhash = BlockController.calculateHash({
       team,
       player,
       previousHash: previousBlock.hash,

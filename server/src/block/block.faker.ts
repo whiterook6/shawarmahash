@@ -1,5 +1,5 @@
 import { faker } from "@faker-js/faker";
-import { Block } from "./block";
+import { Block } from "./block.controller";
 
 export const BlockFaker = {
   one: (overrides: Partial<Block> = {}): Block => {

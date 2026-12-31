@@ -1,6 +1,6 @@
 import expect from "expect";
 import { describe, it } from "node:test";
-import { Block } from "./block";
+import { BlockController } from "./block.controller";
 import { BlockFaker } from "./block.faker";
 
 describe("Block", () => {
@@ -8,7 +8,7 @@ describe("Block", () => {
     it("It can calculate a hash with a team", () => {
       const expectedHash = "fffffd908585329758a160fffe3b25ef";
       const previousHash = "fffffe892c7ab1a894578e502be6a804";
-      const actualHash = Block.calculateHash({
+      const actualHash = BlockController.calculateHash({
         previousHash,
         previousTimestamp: 1768790924,
         player: "TIM",
@@ -21,7 +21,7 @@ describe("Block", () => {
 
   describe("createGenesisBlock", () => {
     it("It can create a genesis block", () => {
-      const genesisBlock = Block.createGenesisBlock({
+      const genesisBlock = BlockController.createGenesisBlock({
         player: "AAA",
         team: "BBB",
         identity: "b989bcb4a39c769d",
@@ -31,7 +31,7 @@ describe("Block", () => {
           player: "AAA",
           team: "BBB",
           hash: expect.any(String),
-          previousHash: Block.GENESIS_PREVIOUS_HASH,
+          previousHash: BlockController.GENESIS_PREVIOUS_HASH,
           index: 0,
           timestamp: expect.any(Number),
           nonce: expect.any(Number),
@@ -39,8 +39,8 @@ describe("Block", () => {
       );
 
       const expectedHash = genesisBlock.hash;
-      const toEqualHash = Block.calculateHash({
-        previousHash: Block.GENESIS_PREVIOUS_HASH,
+      const toEqualHash = BlockController.calculateHash({
+        previousHash: BlockController.GENESIS_PREVIOUS_HASH,
         previousTimestamp: 0,
         player: "AAA",
         team: "BBB",
@@ -56,7 +56,7 @@ describe("Block", () => {
       const block = BlockFaker.one({
         hash: "fffffdbf53e2c47ca9d00e4603facdbd",
       });
-      expect(Block.getLikelihood(block)).toBeCloseTo(0.0155, 4);
+      expect(BlockController.getLikelihood(block)).toBeCloseTo(0.0155, 4);
     });
 
     it("Handles hash with minimum normalized value (all zeros)", () => {
@@ -64,7 +64,7 @@ describe("Block", () => {
       const block = BlockFaker.one({
         hash: "1234567890abcdef12345678900000000",
       });
-      const likelihood = Block.getLikelihood(block);
+      const likelihood = BlockController.getLikelihood(block);
       expect(likelihood).toBe(0);
     });
 
@@ -73,7 +73,7 @@ describe("Block", () => {
       const block = BlockFaker.one({
         hash: "1234567890abcdef1234567890ffffffff",
       });
-      const likelihood = Block.getLikelihood(block);
+      const likelihood = BlockController.getLikelihood(block);
       expect(likelihood).toBe(1);
     });
   });

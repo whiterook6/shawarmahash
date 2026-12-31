@@ -1,7 +1,7 @@
 import yargs from "yargs";
 import { hideBin } from "yargs/helpers";
 import { join } from "node:path";
-import { DatabaseController } from "../database/database.controller";
+import { DatabaseService } from "../database/database.service";
 
 const run = async () => {
   const argv = await yargs(hideBin(process.argv))
@@ -25,12 +25,12 @@ const run = async () => {
   const dryRun = argv.dry;
 
   const migrationsPath = join(process.cwd(), "src", "database", "migrations");
-  const controller = new DatabaseController(databasePath);
-  controller.createMigrationsTable();
+  const database = new DatabaseService(databasePath);
+  database.createMigrationsTable();
 
   try {
     const { applied, pending } =
-      await controller.getMigrationStatus(migrationsPath);
+      await database.getMigrationStatus(migrationsPath);
 
     console.log("Applied migrations:");
     if (applied.length === 0) {
@@ -57,11 +57,11 @@ const run = async () => {
 
     if (pending.length > 0) {
       console.log("\nRunning pending migrations...");
-      await controller.runMigrations(migrationsPath);
+      await database.runMigrations(migrationsPath);
       console.log(`Done. Applied ${pending.length} migration(s).`);
     }
   } finally {
-    controller.close();
+    database.close();
   }
 };
 

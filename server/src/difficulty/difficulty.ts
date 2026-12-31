@@ -1,5 +1,5 @@
-import { Block } from "../block/block";
-import { Chain } from "../chain/chain";
+import { Block } from "../block/block.controller";
+import { Chain, ChainController } from "../chain/chain.controller";
 
 export const Difficulty = {
   MAX_DIFFICULTY_HASH: "ffffffffffffffffffffffffffffffff",
@@ -104,7 +104,7 @@ export const Difficulty = {
     const averageDifficulty = Difficulty.getAverageDifficulty(oneHundredBlocks);
     const averageIntervalInSeconds = Math.max(
       0,
-      Chain.getAverageMiningInterval(oneHundredBlocks),
+      ChainController.getAverageMiningInterval(oneHundredBlocks),
     );
     const TARGET_INTERVAL_SECONDS = 1;
     const intervalRatio = averageIntervalInSeconds / TARGET_INTERVAL_SECONDS;

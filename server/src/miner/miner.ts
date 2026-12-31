@@ -1,5 +1,5 @@
-import { Block } from "../block/block";
-import { Chain } from "../chain/chain";
+import { Block, BlockController } from "../block/block.controller";
+import { Chain } from "../chain/chain.controller";
 import { Difficulty } from "../difficulty/difficulty";
 import { Timestamp } from "../timestamp/timestamp";
 
@@ -18,7 +18,7 @@ export const Miner = {
       args;
     let nonce = 0;
     while (true) {
-      const currentHash = Block.calculateHash({
+      const currentHash = BlockController.calculateHash({
         previousHash,
         previousTimestamp,
         player,
