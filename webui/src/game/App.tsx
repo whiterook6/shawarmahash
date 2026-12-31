@@ -177,7 +177,7 @@ export const App = () => {
               <ScoreList>
                 {allTimeRest.map((entry) => (
                   <PlayerScore
-                    key={`${entry.identity}-${entry.player}`}
+                    key={entry.identity}
                     name={entry.player}
                     score={entry.score}
                     highlight={entry.identity === publicIdentity}

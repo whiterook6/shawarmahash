@@ -7,14 +7,39 @@ type PlayerScoreRow = {
   score: number;
 };
 
+const IDENTITY_SCORES_SQL = `
+  WITH identity_scores AS (
+    SELECT identity, COUNT(*) AS score
+    FROM blocks
+    GROUP BY identity
+  ),
+  latest_names AS (
+    SELECT identity, player
+    FROM (
+      SELECT
+        identity,
+        player,
+        ROW_NUMBER() OVER (
+          PARTITION BY identity
+          ORDER BY timestamp DESC, team DESC, "index" DESC
+        ) AS recency
+      FROM blocks
+    )
+    WHERE recency = 1
+  )
+  SELECT
+    latest_names.player AS player,
+    identity_scores.identity AS identity,
+    identity_scores.score AS score
+  FROM identity_scores
+  JOIN latest_names ON latest_names.identity = identity_scores.identity
+`;
+
 export class PlayersService {
   getTopPlayers(): PlayerScore[] {
     const rows = getDatabaseService()
       .prepare(
-        `SELECT player, identity, COUNT(*) as score
-         FROM blocks
-         GROUP BY player, identity
-         HAVING COUNT(*) > 0
+        `${IDENTITY_SCORES_SQL}
          ORDER BY score DESC, player ASC, identity ASC
          LIMIT 10`,
       )
@@ -30,9 +55,7 @@ export class PlayersService {
   getAllPlayerScores(): PlayerScore[] {
     const rows = getDatabaseService()
       .prepare(
-        `SELECT player, identity, COUNT(*) as score
-         FROM blocks
-         GROUP BY player, identity
+        `${IDENTITY_SCORES_SQL}
          ORDER BY player ASC, identity ASC`,
       )
       .all() as PlayerScoreRow[];

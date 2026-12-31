@@ -49,29 +49,39 @@ export const Score = {
   },
 
   /**
-   * Collects all the player names from this chain then counts their blocks.
+   * Counts blocks per identity on this chain. The display name is the
+   * most recent name that identity mined with on this chain.
    */
   getAllPlayerScores: (chain: Chain): PlayerScore[] => {
     if (chain.length === 0) {
       return [];
     }
 
-    const playerScores = new Map<string, number>();
+    const playerScores = new Map<
+      string,
+      PlayerScore & { lastTimestamp: number }
+    >();
     for (const block of chain) {
-      const key = `${block.player}-${block.identity}`;
-      const current = playerScores.get(key) || 0;
-      playerScores.set(key, current + 1);
+      const current = playerScores.get(block.identity);
+      if (!current) {
+        playerScores.set(block.identity, {
+          player: block.player,
+          identity: block.identity,
+          score: 1,
+          lastTimestamp: block.timestamp,
+        });
+        continue;
+      }
+
+      current.score += 1;
+      if (block.timestamp >= current.lastTimestamp) {
+        current.player = block.player;
+        current.lastTimestamp = block.timestamp;
+      }
     }
 
-    return Array.from(playerScores.entries())
-      .map(([key, score]) => {
-        const [player, identity] = key.split("-");
-        return {
-          player,
-          identity,
-          score,
-        };
-      })
+    return Array.from(playerScores.values())
+      .map(({ player, identity, score }) => ({ player, identity, score }))
       .sort((a, b) => a.player.localeCompare(b.player));
   },
 };
