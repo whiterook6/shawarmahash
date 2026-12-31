@@ -66,7 +66,7 @@ export class TeamsService {
     }));
   }
 
-  getTeamScore(team: string): { team: string; score: number } {
+  getTeamScore(team: string): number {
     this.requireTeam(team);
     const row = getDatabaseService()
       .prepare(
@@ -76,7 +76,7 @@ export class TeamsService {
       )
       .get({ team }) as { score: number } | undefined;
 
-    return { team, score: Number(row?.score ?? 0) };
+    return Number(row?.score ?? 0);
   }
 
   getTeamPlayers(team: string): Player[] {
@@ -174,18 +174,14 @@ export class TeamsService {
     identity: string;
     hash: string;
     data?: Record<string, unknown>;
-  }): Promise<{
-    team: string;
-    recent: Block[];
-    difficulty: string;
-  }> {
+  }): Promise<ChainState> {
     const { team, previousHash, player, nonce, identity, hash, data } = args;
     const derivedIdentity = new IdentityService().generateDerivedIdentityToken({
       identityToken: identity,
       secret: EnvController.env.IDENTITY_SECRET,
     });
 
-    const chainState = await getTeamMutex(team).runExclusive(() => {
+    return getTeamMutex(team).runExclusive(() => {
       return this.submitVerifiedBlock({
         previousHash,
         player,
@@ -196,11 +192,6 @@ export class TeamsService {
         data,
       });
     });
-
-    return {
-      team,
-      ...chainState,
-    };
   }
 
   private submitVerifiedBlock(args: {

@@ -71,7 +71,7 @@ describe("TeamsService", () => {
 
     expect(genesisState.recent).toHaveLength(1);
     expect(genesisState.recent[0].hash).toBe(genesis.hash);
-    expect(teamsService.getTeamScore("TST")).toEqual({ team: "TST", score: 1 });
+    expect(teamsService.getTeamScore("TST")).toBe(1);
     expect(teamsService.getTopTeams()).toEqual([{ team: "TST", score: 1 }]);
 
     const next = Miner.mineBlock(genesisState.recent, {

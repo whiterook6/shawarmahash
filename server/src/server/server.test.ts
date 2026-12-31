@@ -277,6 +277,84 @@ describe("Server", () => {
     ]);
   });
 
+  test("It can get a player score by identity", async () => {
+    insertScoreBlocks({
+      count: 4,
+      player: "AAA",
+      team: "AAA",
+      identity: "b989bcb4a39c769d",
+    });
+
+    const response = await server.inject({
+      method: "GET",
+      url: "/api/players/b989bcb4a39c769d/score",
+    });
+    expect(response.statusCode).toBe(200);
+    expect(response.json()).toEqual({
+      identity: "b989bcb4a39c769d",
+      score: 4,
+    });
+  });
+
+  test("It can get my score from the identity cookie", async () => {
+    const derivedIdentity = new IdentityService().generateDerivedIdentityToken({
+      identityToken: IDENTITY_TOKEN,
+      secret: EnvController.env.IDENTITY_SECRET,
+    });
+    insertScoreBlocks({
+      count: 3,
+      player: "AAA",
+      team: "AAA",
+      identity: derivedIdentity,
+    });
+
+    const response = await server.inject({
+      method: "GET",
+      url: "/api/players/me/score",
+      cookies: { identityToken: IDENTITY_TOKEN },
+    });
+    expect(response.statusCode).toBe(200);
+    expect(response.json()).toMatchObject({
+      identity: IDENTITY_TOKEN,
+      score: 3,
+    });
+  });
+
+  test("It rejects my score without an identity cookie", async () => {
+    const response = await server.inject({
+      method: "GET",
+      url: "/api/players/me/score",
+    });
+    expect(response.statusCode).toBe(401);
+  });
+
+  test("It can get a team score", async () => {
+    insertScoreBlocks({
+      count: 2,
+      player: "AAA",
+      team: "TST",
+      identity: "b989bcb4a39c769d",
+    });
+
+    const response = await server.inject({
+      method: "GET",
+      url: "/api/teams/TST/score",
+    });
+    expect(response.statusCode).toBe(200);
+    expect(response.json()).toEqual({
+      team: "TST",
+      score: 2,
+    });
+  });
+
+  test("It returns 404 for a missing team score", async () => {
+    const response = await server.inject({
+      method: "GET",
+      url: "/api/teams/TST/score",
+    });
+    expect(response.statusCode).toBe(404);
+  });
+
   describe("Chain head", () => {
     test("GET /api/teams/:team has index -1 when there is no chain", async () => {
       const response = await server.inject({
