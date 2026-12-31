@@ -3,7 +3,7 @@ import { Block, BlockController } from "../block/block.controller";
 import { broadcast } from "../broadcast/instance";
 import { TO_TEAM } from "../broadcast/broadcast.service";
 import { PlayerJoinedMessage } from "../broadcast/broadcast.types";
-import { Chain } from "../chain/chain";
+import { Chain, ChainController } from "../chain/chain.controller";
 import { ChatService } from "../chat/chat.service";
 import { getDatabaseService } from "../database";
 import { Difficulty } from "../difficulty/difficulty";
@@ -113,7 +113,7 @@ export class TeamsService {
 
   verifyChain(team: string): void {
     const chain = this.loadChain(team);
-    const verificationError = Chain.verifyChain(chain);
+    const verificationError = ChainController.verifyChain(chain);
     if (verificationError) {
       throw new Error(
         `Chain verification failed for ${team}: ${verificationError}`,
@@ -236,7 +236,7 @@ export class TeamsService {
           data: args.data,
         };
 
-        const error = Chain.verifyGenesisBlock(newBlock);
+        const error = ChainController.verifyGenesisBlock(newBlock);
         if (error) {
           throw new ValidationError({
             team: [`Invalid genesis block: ${error}`],
@@ -250,7 +250,7 @@ export class TeamsService {
         });
       } else {
         const teamChain = this.loadRecentBlocks(team);
-        newBlock = Chain.verifyIncomingBlock(
+        newBlock = ChainController.verifyIncomingBlock(
           { ...args, data: args.data },
           teamChain,
         );

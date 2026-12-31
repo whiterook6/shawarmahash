@@ -6,7 +6,7 @@ import { Timestamp } from "../timestamp/timestamp";
 
 export type Chain = Block[];
 
-export const Chain = {
+export const ChainController = {
   getAverageMiningInterval: (chain: Chain): number => {
     const length = chain.length;
     if (length < 2) {
@@ -63,7 +63,7 @@ export const Chain = {
     // Verify genesis block (index 0)
     const genesisBlock = chain[0];
     const genesisBlockVerificationError =
-      Chain.verifyGenesisBlock(genesisBlock);
+      ChainController.verifyGenesisBlock(genesisBlock);
     if (genesisBlockVerificationError) {
       return genesisBlockVerificationError;
     }

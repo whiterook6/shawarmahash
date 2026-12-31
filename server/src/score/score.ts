@@ -1,4 +1,4 @@
-import { Chain } from "../chain/chain";
+import { Chain, ChainController } from "../chain/chain.controller";
 
 export type IdentityScore = {
   player: string;
@@ -30,7 +30,7 @@ export const Score = {
    * A single chain may have multiple identities, so this filters the chain by identity then counts the number of blocks.
    */
   getPlayerScore: (chain: Chain, identity: string): number => {
-    return Chain.getPlayerBlocks(chain, identity).length;
+    return ChainController.getPlayerBlocks(chain, identity).length;
   },
 
   /**

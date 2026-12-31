@@ -2,7 +2,7 @@ import dotenv from "dotenv";
 import { join } from "path";
 import yargs from "yargs";
 import { hideBin } from "yargs/helpers";
-import { Chain } from "../chain/chain";
+import { Chain, ChainController } from "../chain/chain.controller";
 import { closeDatabase, initializeDatabase } from "../database";
 import { Difficulty } from "../difficulty/difficulty";
 import { EnvController } from "../env";
@@ -35,7 +35,7 @@ const run = async () => {
   let chain: Chain;
   try {
     chain = teamsService.loadChain(team);
-    Chain.verifyChain(chain);
+    ChainController.verifyChain(chain);
   } catch (error) {
     console.error(
       `Error loading chain file: ${error instanceof Error ? error.message : String(error)}`,
@@ -45,7 +45,7 @@ const run = async () => {
   }
   closeDatabase();
 
-  const verificationError = Chain.verifyChain(chain);
+  const verificationError = ChainController.verifyChain(chain);
   if (verificationError) {
     console.error(`Error: Chain verification failed: ${verificationError}`);
     process.exit(1);
@@ -65,7 +65,8 @@ const run = async () => {
       chain[chain.length - 1].timestamp - chain[0].timestamp;
   }
 
-  const averageMiningIntervalSeconds = Chain.getAverageMiningInterval(chain);
+  const averageMiningIntervalSeconds =
+    ChainController.getAverageMiningInterval(chain);
 
   console.log(`Chain Statistics for "${team}":`);
   console.log(`  Chain Length: ${chainLength} blocks`);

@@ -4,7 +4,7 @@ import { writeFile, mkdir } from "fs/promises";
 import { join } from "path";
 import dotenv from "dotenv";
 import { BlockController } from "../block/block.controller";
-import { Chain } from "../chain/chain";
+import { Chain, ChainController } from "../chain/chain.controller";
 import { Miner } from "../miner/miner";
 import { IdentityService } from "../identity/identity.service";
 
@@ -88,7 +88,7 @@ const run = async () => {
   }
 
   // verify the chain
-  const verificationError = Chain.verifyChain(chain);
+  const verificationError = ChainController.verifyChain(chain);
   if (verificationError) {
     throw new Error(`Chain verification failed: ${verificationError}`);
   }
